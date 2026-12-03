@@ -1,0 +1,3623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>时隙规划</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+      background-color: #f4f6f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .slot-pulse {
+      animation: slotPulse 1.8s infinite;
+    }
+    @keyframes slotPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    }
+    :root { --safe-top: 0px; --safe-bottom: 0px; }
+    .safe-top-pad { padding-top: var(--safe-top); }
+    .safe-bottom-pad { padding-bottom: var(--safe-bottom); }
+
+    .modal-backdrop {
+      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      opacity: 0;
+    }
+    .modal-backdrop.is-open { opacity: 1; }
+    .modal-card-anim {
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      transform: translateY(20px) scale(0.95);
+      opacity: 0;
+    }
+    .modal-backdrop.is-open .modal-card-anim {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+    .wheel-col {
+      scroll-snap-type: y mandatory;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .wheel-col::-webkit-scrollbar { display: none; }
+    .wheel-item { scroll-snap-align: center; }
+
+    /* Dark Mode Overrides (OLED Pure Black + Neutral Dark Surfaces) */
+    html.dark { color-scheme: dark; }
+    html.dark body { background-color: #000000; color: #ffffff; }
+    html.dark .bg-white, html.dark .lg\:bg-white { background-color: #111113 !important; }
+    html.dark .bg-white\/95 { background-color: rgba(17, 17, 19, 0.94) !important; }
+    html.dark .bg-white\/90, html.dark .bg-white\/80, html.dark .bg-white\/70 { background-color: #1f1f23 !important; }
+    html.dark .hover\:bg-white\/70:hover { background-color: #27272a !important; }
+    html.dark .bg-slate-50, html.dark .bg-slate-50\/80 { background-color: #09090b !important; }
+    html.dark .bg-slate-100, html.dark .bg-slate-100\/60, html.dark .bg-slate-100\/95 { background-color: #18181b !important; }
+    html.dark .hover\:bg-slate-100:hover { background-color: #27272a !important; }
+    html.dark .bg-slate-200, html.dark .bg-slate-200\/80, html.dark .bg-slate-200\/90,
+    html.dark .hover\:bg-slate-200:hover, html.dark .hover\:bg-slate-200\/80:hover { background-color: #27272a !important; }
+    html.dark .bg-slate-900 { background-color: #27272a !important; }
+    html.dark .cat-tab.bg-slate-900,
+    html.dark #slotTabEvent.bg-slate-900,
+    html.dark #createTabEvent.bg-slate-900,
+    html.dark #btnConfirmDirectEv.bg-slate-900 { background-color: #4f46e5 !important; color: #ffffff !important; border-color: #6366f1 !important; }
+    html.dark .border-slate-100, html.dark .border-slate-100\/80,
+    html.dark .border-slate-200, html.dark .border-slate-200\/70,
+    html.dark .lg\:border-slate-200, html.dark .border-slate-300 { border-color: #27272a !important; }
+    html.dark .border-slate-500 { border-color: #71717a !important; }
+    html.dark .text-slate-900, html.dark .text-slate-800 { color: #ffffff !important; }
+    html.dark .text-slate-700, html.dark .text-slate-600 { color: #d4d4d8 !important; }
+    html.dark .text-slate-500, html.dark .text-slate-400 { color: #a1a1aa !important; }
+    html.dark input, html.dark select, html.dark textarea { background-color: #09090b !important; color: #ffffff !important; border-color: #3f3f46 !important; }
+    html.dark .custom-scroll::-webkit-scrollbar-thumb { background: #3f3f46; }
+
+    /* Tinted accents for OLED dark mode (no glaring pastel whites) */
+    html.dark .bg-indigo-50, html.dark .bg-indigo-50\/40, html.dark .bg-indigo-50\/70,
+    html.dark .bg-indigo-50\/80, html.dark .bg-indigo-50\/95, html.dark .bg-indigo-100,
+    html.dark .hover\:bg-indigo-100:hover { background-color: rgba(79, 70, 229, 0.16) !important; }
+    html.dark .border-indigo-100, html.dark .border-indigo-200, html.dark .border-indigo-200\/80,
+    html.dark .border-indigo-300 { border-color: rgba(99, 102, 241, 0.35) !important; }
+    html.dark .text-indigo-600, html.dark .text-indigo-700, html.dark .text-indigo-800,
+    html.dark .text-indigo-900 { color: #a5b4fc !important; }
+
+    html.dark .bg-emerald-50, html.dark .bg-emerald-50\/40, html.dark .bg-emerald-50\/50,
+    html.dark .bg-emerald-50\/60, html.dark .bg-emerald-50\/70, html.dark .bg-emerald-50\/95,
+    html.dark .bg-emerald-100, html.dark .hover\:bg-emerald-50\/50:hover,
+    html.dark .hover\:bg-emerald-50\/40:hover, html.dark .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.14) !important; }
+    html.dark .border-emerald-200, html.dark .border-emerald-300 { border-color: rgba(16, 185, 129, 0.35) !important; }
+    html.dark .text-emerald-600, html.dark .text-emerald-700 { color: #6ee7b7 !important; }
+
+    html.dark .bg-amber-50, html.dark .bg-amber-50\/95, html.dark .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.14) !important; }
+    html.dark .border-amber-200, html.dark .border-amber-300 { border-color: rgba(245, 158, 11, 0.35) !important; }
+    html.dark .text-amber-600, html.dark .text-amber-700, html.dark .text-amber-800 { color: #fcd34d !important; }
+
+    html.dark .bg-sky-50, html.dark .bg-sky-50\/95, html.dark .hover\:bg-sky-50:hover { background-color: rgba(14, 165, 233, 0.14) !important; }
+    html.dark .border-sky-200, html.dark .border-sky-300 { border-color: rgba(14, 165, 233, 0.35) !important; }
+    html.dark .text-sky-700 { color: #7dd3fc !important; }
+
+    html.dark .bg-rose-50, html.dark .bg-rose-50\/95, html.dark .bg-rose-100,
+    html.dark .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.15) !important; }
+    html.dark .border-rose-200 { border-color: rgba(244, 63, 94, 0.35) !important; }
+    html.dark .text-rose-600, html.dark .text-rose-700 { color: #fda4af !important; }
+
+    html.dark .bg-purple-50 { background-color: rgba(168, 85, 247, 0.15) !important; }
+    html.dark .border-purple-200 { border-color: rgba(168, 85, 247, 0.35) !important; }
+    html.dark .text-purple-700 { color: #d8b4fe !important; }
+
+    html.dark .bg-violet-50, html.dark .bg-violet-50\/70, html.dark .bg-violet-100,
+    html.dark .hover\:bg-violet-100:hover { background-color: rgba(139, 92, 246, 0.15) !important; }
+    html.dark .border-violet-200 { border-color: rgba(139, 92, 246, 0.35) !important; }
+    html.dark .text-violet-700, html.dark .text-violet-800 { color: #c4b5fd !important; }
+
+    html.dark .bg-teal-50, html.dark .bg-teal-50\/95 { background-color: rgba(20, 184, 166, 0.15) !important; }
+    html.dark .border-teal-200, html.dark .border-teal-300 { border-color: rgba(20, 184, 166, 0.35) !important; }
+    html.dark .text-teal-700 { color: #5eead4 !important; }
+
+    html.dark .peer:checked ~ div.peer-checked\:bg-indigo-50 { background-color: rgba(79, 70, 229, 0.24) !important; }
+    html.dark .peer:checked ~ div.peer-checked\:bg-amber-50 { background-color: rgba(245, 158, 11, 0.24) !important; }
+    html.dark .peer:checked ~ div.peer-checked\:bg-emerald-50 { background-color: rgba(16, 185, 129, 0.24) !important; }
+    html.dark .peer:checked ~ div.peer-checked\:text-indigo-700 { color: #a5b4fc !important; }
+    html.dark .peer:checked ~ div.peer-checked\:text-amber-800 { color: #fcd34d !important; }
+    html.dark .peer:checked ~ div.peer-checked\:text-emerald-700 { color: #6ee7b7 !important; }
+    html.dark .theme-btn.bg-indigo-600, html.dark .bg-indigo-600 { background-color: #4f46e5 !important; color: #ffffff !important; }
+    html.dark #timelineCalendarCard, html.dark .cal-event-card { background-color: #18181b !important; border-top: 1px solid #27272a; border-right: 1px solid #27272a; border-bottom: 1px solid #27272a; }
+    html.dark .bg-slate-900\/50 { background-color: rgba(0, 0, 0, 0.72) !important; }
+  </style>
+</head>
+<body class="h-[100dvh] lg:h-auto lg:min-h-screen overflow-hidden lg:overflow-visible flex flex-col safe-top-pad">
+
+  <!-- Desktop Top Nav (Hidden on mobile; no title) -->
+  <header class="hidden lg:block bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-6 py-2 flex items-center justify-between gap-2">
+      <div class="flex items-center bg-slate-100 p-0.5 rounded-lg">
+        <button id="desktopTabWorkspace" type="button" class="px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs transition">工作台</button>
+        <button id="desktopTabFocus" type="button" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-indigo-600 transition">⏱ 专注</button>
+        <button id="desktopTabSettings" type="button" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-indigo-600 transition">⚙ 设置</button>
+      </div>
+      <button id="btnNewTask" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span>新建</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Urgent Deadline / Reminder Banner -->
+  <div id="urgentAlertBanner" class="hidden bg-rose-600 text-white px-4 py-2 text-xs sm:text-sm shadow-sm">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="bell-ring" class="w-4 h-4 shrink-0 animate-bounce"></i>
+        <span id="urgentAlertText" class="truncate font-medium"></span>
+      </div>
+      <button id="btnDismissUrgent" type="button" class="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-xs shrink-0">知道了</button>
+    </div>
+  </div>
+
+  <!-- Active Selection Banner -->
+  <div id="selectionBanner" class="hidden bg-emerald-600 text-white px-4 py-2 text-xs sm:text-sm shadow-sm">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4 shrink-0"></i>
+        <span id="selectionBannerText">已选中空余时间段，请点击右侧/下方任意待办任务进行安排</span>
+      </div>
+      <button id="btnClearSelection" type="button" class="px-2.5 py-1 rounded-md bg-white/20 hover:bg-white/30 text-xs font-medium shrink-0 transition">取消选择</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 min-h-0 overflow-hidden lg:overflow-visible max-w-7xl w-full mx-auto px-2.5 sm:px-6 py-2.5 sm:py-4 pb-16 lg:pb-6 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Column: Timeline & Free Slots (7 cols on lg) -->
+    <section id="panelTimeline" class="h-full min-h-0 lg:h-auto lg:col-span-7 flex flex-col gap-3">
+      <div class="lg:bg-white lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-sm lg:p-4 flex flex-col h-full min-h-0 lg:h-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2.5 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <button id="btnPrevDay" type="button" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition" title="前一天">
+              <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </button>
+            <input id="datePicker" type="date" class="text-sm sm:text-base font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="btnNextDay" type="button" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition" title="后一天">
+              <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+            <button id="btnToday" type="button" class="text-xs sm:text-sm px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100 transition">今天</button>
+          </div>
+
+          <div class="flex items-center gap-2 text-xs text-slate-600">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100">
+              日程 <strong id="statCalCount" class="text-slate-900">0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">
+              空闲 <strong id="statFreeMins">0</strong>分
+            </span>
+
+          </div>
+        </div>
+
+        <!-- Timeline List -->
+        <div id="timelineContainer" class="flex-1 min-h-0 lg:flex-none lg:max-h-[72vh] overflow-y-auto custom-scroll pr-1 relative">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Categorized Task Inbox (5 cols on lg) -->
+    <section id="panelTasks" class="hidden h-full min-h-0 lg:h-auto lg:flex lg:col-span-5 flex-col gap-3">
+      <div class="lg:bg-white lg:rounded-2xl lg:border lg:border-slate-200 lg:shadow-sm lg:p-4 flex flex-col h-full min-h-0 lg:h-auto">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-4 h-4 text-indigo-600"></i>
+            <span>分类待办与作业清单</span>
+          </h2>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+            <input id="toggleShowCompleted" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>显示已完成</span>
+          </label>
+        </div>
+
+        <!-- Category Filter Tabs (Fits 100% width with zero horizontal scroll) -->
+        <div class="grid grid-cols-4 sm:flex sm:items-center gap-1.5 pb-2 mb-2 border-b border-slate-200/70" id="categoryTabs">
+          <button type="button" data-cat="all" class="cat-tab px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white text-center whitespace-nowrap transition">全部</button>
+          <button type="button" data-cat="homework" class="cat-tab px-2 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-center whitespace-nowrap transition">📚 作业</button>
+          <button type="button" data-cat="errand" class="cat-tab px-2 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-center whitespace-nowrap transition">📦 琐事</button>
+          <button type="button" data-cat="shopping" class="cat-tab px-2 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-center whitespace-nowrap transition">🛒 购物</button>
+        </div>
+
+        <!-- Homework Sub-filter (shown when homework or all) -->
+        <div id="homeworkScopeBar" class="hidden flex items-center gap-1.5 mb-2.5 text-xs">
+          <span class="text-slate-400">作业周期：</span>
+          <button type="button" data-scope="all" class="hw-scope-btn px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-medium">全部</button>
+          <button type="button" data-scope="short" class="hw-scope-btn px-2 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200">近期截止</button>
+          <button type="button" data-scope="semester" class="hw-scope-btn px-2 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200">整学期任务</button>
+        </div>
+
+        <!-- Task Cards List -->
+        <div id="taskListContainer" class="flex-1 min-h-0 lg:flex-none lg:max-h-[66vh] space-y-2.5 overflow-y-auto custom-scroll pr-1">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Focus Page (Indigo theme, matching the app) -->
+    <section id="panelFocus" class="hidden h-full overflow-y-auto lg:col-span-12 flex flex-col items-center justify-center py-4 sm:py-8">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-sm max-w-md w-full p-6 sm:p-8 space-y-6 my-auto">
+        <div class="text-center space-y-1">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold">
+            <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+            <span>专注计时</span>
+          </div>
+          <h2 id="focusActiveTitle" class="text-lg font-bold text-slate-900 pt-1">自由专注</h2>
+          <p id="focusMatchedHint" class="text-xs text-emerald-700 font-medium hidden"></p>
+        </div>
+
+        <div id="focusSetupBox" class="space-y-2.5">
+          <label class="block text-xs font-semibold text-slate-600">关联今日自习安排（自动匹配 ±1 小时内日程）</label>
+          <select id="focusTaskSelect" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+          <input id="focusTitleInput" type="text" placeholder="或输入自定义专注名称" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="py-8 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-center">
+          <div id="focusClockDisplay" class="text-5xl font-bold tracking-wider text-slate-900 tabular-nums">00:00:00</div>
+          <div id="focusStartedAtLabel" class="hidden text-xs text-indigo-700 font-medium mt-2"></div>
+          <div id="focusGuardStatusPill" class="hidden inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200"></div>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <button id="btnStartFocus" type="button" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+            开始专注
+          </button>
+          <div id="focusActiveControls" class="hidden space-y-2.5">
+            <button id="btnPauseResumeFocus" type="button" class="w-full py-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs sm:text-sm font-semibold transition">
+              ⏸ 暂停专注（解除应用限制）
+            </button>
+            <div id="focusFinishGroup" class="grid grid-cols-2 gap-2.5">
+              <button id="btnFinishFocusDone" type="button" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                ✓ 完成（标绿）
+              </button>
+              <button id="btnFinishFocusIncomplete" type="button" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                ✗ 未完成（标红）
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dedicated Settings Page (No modal card, full page) -->
+    <section id="panelSettings" class="hidden h-full overflow-y-auto lg:col-span-12">
+      <div class="max-w-2xl mx-auto space-y-4 pb-6">
+        <h2 class="text-base sm:text-lg font-bold text-slate-900 px-1">设置</h2>
+
+        <!-- 1. Dark Mode / Appearance -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="text-sm font-bold text-slate-900">外观主题</div>
+          <div class="grid grid-cols-3 gap-2" id="themeModeGroup">
+            <button type="button" data-theme="system" class="theme-btn py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 transition">跟随系统</button>
+            <button type="button" data-theme="light" class="theme-btn py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 transition">浅色模式</button>
+            <button type="button" data-theme="dark" class="theme-btn py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 transition">深色模式</button>
+          </div>
+        </div>
+
+        <!-- 2. Custom Categories Management -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-900">待办分类管理</span>
+            <button id="btnAddCategory" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100">+ 新增分类</button>
+          </div>
+          <div id="settingsCatList" class="space-y-2"></div>
+        </div>
+
+        <!-- 3. Rest / Blocked Periods Management -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-900">午休 / 休息时段（不可安排）</span>
+            <button id="btnAddRestBlock" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold hover:bg-indigo-100">+ 新增休息时段</button>
+          </div>
+          <div id="settingsRestList" class="space-y-2"></div>
+        </div>
+
+        <!-- 4. Deadline Notification Settings -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-slate-900">临期 / 来不及提醒</span>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="setNotifyEnabled" type="checkbox" class="rounded border-slate-300 text-indigo-600" />
+              <span class="text-xs font-medium text-slate-700">开启</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">日程开始前提醒</label>
+              <select id="setLeadMins" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                <option value="15">提前 15 分钟</option>
+                <option value="30">提前 30 分钟</option>
+                <option value="60">提前 1 小时</option>
+                <option value="120">提前 2 小时</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">作业截止前提醒</label>
+              <select id="setDueDays" class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                <option value="0">当天截止即提醒</option>
+                <option value="1">提前 1 天提醒</option>
+                <option value="2">提前 2 天提醒</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center justify-between pt-1">
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer">
+              <input id="setSoundEnabled" type="checkbox" class="rounded border-slate-300 text-indigo-600" />
+              <span>播放提示音</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <button id="btnReqBrowserNotify" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-700">授权通知</button>
+              <button id="btnTestNotify" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-semibold">立即检测</button>
+            </div>
+          </div>
+          <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-semibold text-slate-800">协同创新中心预约提醒</div>
+              <div class="text-[11px] text-slate-500">预约前一天 19:00 添加提醒（已过 19:00 则不提醒）</div>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+              <input id="setVenueReminderEnabled" type="checkbox" class="rounded border-slate-300 text-indigo-600" />
+              <span class="text-xs font-medium text-slate-700">开启</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 5. Focus App Whitelist & Lock Settings -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-slate-900">专注应用白名单与防分心锁定</div>
+              <div class="text-[11px] text-slate-500">专注期间不允许打开非白名单应用（暂停专注可临时解除）</div>
+            </div>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+              <input id="setFocusLockEnabled" type="checkbox" class="rounded border-slate-300 text-indigo-600" />
+              <span class="text-xs font-medium text-slate-700">开启</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-800">使用情况访问权限</div>
+                <div id="permUsageStatus" class="text-[11px] text-slate-500">检测中...</div>
+              </div>
+              <button id="btnGrantUsageStats" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold shrink-0">去授权</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-slate-800">悬浮窗拦截权限</div>
+                <div id="permOverlayStatus" class="text-[11px] text-slate-500">检测中...</div>
+              </div>
+              <button id="btnGrantOverlay" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-semibold shrink-0">去授权</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="whitelistSearchInput" type="text" placeholder="搜索已安装应用名称或包名..." class="flex-1 min-w-0 px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <span id="whitelistCountBadge" class="text-[11px] px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold shrink-0">已选 0 个</span>
+          </div>
+          <div id="settingsWhitelistContainer" class="max-h-60 overflow-y-auto custom-scroll space-y-1.5 pr-0.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- 6. Calendar Import / Export -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+          <div class="text-sm font-bold text-slate-900">日历文件导入与导出 (.ics)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold cursor-pointer transition">
+              <i data-lucide="calendar-arrow-down" class="w-4 h-4 text-indigo-600"></i>
+              <span>导入日历</span>
+              <input type="file" id="icsFileInput" accept=".ics,text/calendar" class="hidden" />
+            </label>
+            <button id="btnExportIcs" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
+              <i data-lucide="calendar-arrow-up" class="w-4 h-4"></i>
+              <span>导出日历</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex justify-between items-center pt-1 px-1">
+          <button id="btnResetDemo" type="button" class="text-xs text-slate-400 hover:text-rose-600 transition">恢复默认示例数据</button>
+          <button id="btnSaveSettings" type="button" class="px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow-sm">保存设置</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal: Create / Edit Task -->
+  <div id="taskModal" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full modal-card-anim max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="taskModalTitle" class="text-base font-bold text-slate-900">新建</h3>
+        <button id="btnCloseTaskModal" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="createModeTabs" class="px-5 pt-3 flex gap-2">
+        <button id="createTabTask" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">📋 新建待办</button>
+        <button id="createTabEvent" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">📅 新建日程</button>
+      </div>
+      <form id="taskForm" class="p-5 space-y-3.5 overflow-y-auto overflow-x-hidden custom-scroll">
+        <input type="hidden" id="taskIdInput" />
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">任务名称 *</label>
+          <div class="flex items-center gap-2">
+            <input id="taskTitleInput" type="text" required placeholder="例如：线性代数第3章作业 / 南门拿快递" class="flex-1 min-w-0 px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="btnToggleInlineSmart" type="button" title="智能识别" class="w-9 h-9 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 inline-flex items-center justify-center shrink-0 transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inline Smart Paste Box -->
+        <div id="inlineSmartBox" class="hidden p-3 rounded-xl bg-violet-50/70 border border-violet-200 space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-1">
+            <span class="text-[11px] font-semibold text-violet-800">粘贴群通知 / 短信，自动填入下方表单</span>
+            <div class="flex items-center gap-1">
+              <button type="button" data-sample="homework" class="smart-sample-btn text-[10px] px-1.5 py-0.5 rounded bg-white text-violet-700 border border-violet-200 hover:bg-violet-100">线代作业</button>
+              <button type="button" data-sample="errand" class="smart-sample-btn text-[10px] px-1.5 py-0.5 rounded bg-white text-amber-700 border border-amber-200 hover:bg-amber-50">取快递</button>
+              <button type="button" data-sample="shopping" class="smart-sample-btn text-[10px] px-1.5 py-0.5 rounded bg-white text-sky-700 border border-sky-200 hover:bg-sky-50">购物</button>
+            </div>
+          </div>
+          <textarea id="smartRawInput" rows="2" placeholder="粘贴如：@全体成员 11.27线代作业已布置..." class="w-full px-2.5 py-1.5 text-xs border border-violet-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>
+          <div class="flex justify-end">
+            <button id="btnRunSmartParse" type="button" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold inline-flex items-center gap-1">
+              <i data-lucide="wand-2" class="w-3 h-3"></i>
+              <span>识别并填入表单</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">分类</label>
+          <select id="taskCategoryInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="errand">📦 生活琐事</option>
+            <option value="shopping">🛒 购物清单</option>
+            <option value="homework">📚 课程作业</option>
+          </select>
+        </div>
+
+        <!-- Homework specific fields -->
+        <div id="homeworkFields" class="hidden grid grid-cols-2 gap-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
+          <div>
+            <label class="block text-xs font-semibold text-indigo-900 mb-1">任务周期</label>
+            <select id="taskScopeInput" class="w-full px-2.5 py-1.5 text-sm border border-indigo-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="short">近期截止</option>
+              <option value="semester">整学期任务</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-indigo-900 mb-1">截止日期</label>
+            <input id="taskDueDateInput" type="date" class="w-full px-2.5 py-1.5 text-sm border border-indigo-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Scheduled Time Editor (shown when editing a task already on timeline) -->
+        <div id="taskScheduledBox" class="hidden p-3 rounded-xl bg-teal-50/95 border border-teal-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-teal-700">时间轴排程</span>
+            <span id="taskSchedDateLabel" class="text-[11px] text-slate-500"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="btnEditTaskSchedStart" class="p-2 rounded-lg bg-white border border-slate-200 text-left">
+              <div class="text-[10px] text-slate-500">开始时间</div>
+              <div id="editTaskSchedStartVal" class="text-xs font-bold text-indigo-700">10:00</div>
+            </button>
+            <button type="button" id="btnEditTaskSchedEnd" class="p-2 rounded-lg bg-white border border-slate-200 text-left">
+              <div class="text-[10px] text-slate-500">结束时间</div>
+              <div id="editTaskSchedEndVal" class="text-xs font-bold text-slate-900">11:00</div>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">备注 / 地点 / 取件码</label>
+          <input id="taskNoteInput" type="text" placeholder="例如：菜鸟驿站 14-2-3081 / 教材 P89" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Subtasks / Problems / Shopping Items -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-700">具体题目 / 购物明细 / 子步骤</label>
+            <button id="btnAddSubItemRow" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-0.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 添加一行
+            </button>
+          </div>
+          <div id="subItemsEditor" class="space-y-1.5">
+            <!-- Dynamic rows -->
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">提示：作业可逐条填写布置的题号（如「习题3.2 T1, T4」），方便随时展开勾选</p>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button id="btnCancelTaskModal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">保存待办</button>
+        </div>
+      </form>
+      <form id="unifiedEventForm" class="hidden p-5 space-y-3.5 overflow-y-auto overflow-x-hidden custom-scroll">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">日程名称 *</label>
+          <input id="calTitleInput" type="text" required placeholder="例如：高等数学课 / 运动会 / 期末考试" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">开始时间 *</label>
+            <input id="calStartInput" type="time" required value="14:30" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">结束时间 *</label>
+            <input id="calEndInput" type="time" required value="16:00" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">地点 (可选)</label>
+          <input id="calLocInput" type="text" placeholder="例如：3号教学楼 204" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button id="btnCancelUnifiedEv" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm transition">保存日程</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Schedule Task into Free Slot -->
+  <div id="scheduleModal" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full modal-card-anim p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">确认时间安排</h3>
+        <button id="btnCloseScheduleModal" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+        <p class="text-xs text-slate-500">待安排任务</p>
+        <p id="schedTaskTitle" class="text-sm font-bold text-slate-900"></p>
+        <p id="schedSlotWindow" class="text-xs text-emerald-700 font-medium"></p>
+      </div>
+      <div class="space-y-3">
+        <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold text-slate-700">滑动选择开始时间 (一刻钟)</label>
+            <span id="schedStartLabel" class="text-sm font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-md border border-emerald-200">10:00</span>
+          </div>
+          <input id="schedStartRange" type="range" step="15" class="w-full accent-emerald-600 cursor-pointer" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">安排时长 (一刻钟)</label>
+          <select id="schedDurationInput" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="15">15 分钟 (1刻钟)</option>
+            <option value="30">30 分钟 (2刻钟)</option>
+            <option value="45">45 分钟 (3刻钟)</option>
+            <option value="60">60 分钟 (1小时)</option>
+            <option value="75">75 分钟</option>
+            <option value="90">90 分钟 (1.5小时)</option>
+            <option value="120">120 分钟 (2小时)</option>
+            <option value="150">150 分钟 (2.5小时)</option>
+            <option value="180">180 分钟 (3小时)</option>
+          </select>
+        </div>
+      </div>
+      <p id="schedWarnMsg" class="hidden text-xs text-rose-600 font-medium"></p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btnCancelSchedule" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">取消</button>
+        <button id="btnConfirmSchedule" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">确认排入日程</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Free Slot Action (Multi-Task Drag Study / Direct Event / Select Slot) -->
+  <div id="slotActionModal" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full modal-card-anim max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">安排空闲时段</h3>
+          <p id="slotModalWindowLabel" class="text-xs text-emerald-700 font-medium mt-0.5"></p>
+        </div>
+        <button id="btnCloseSlotModal" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Mode Switcher Tabs -->
+      <div class="px-5 pt-3 flex gap-2">
+        <button id="slotTabStudy" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition">📖 自习安排</button>
+        <button id="slotTabEvent" type="button" class="flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">📅 直接安排日程</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto custom-scroll">
+        <!-- Study Form (Clean Multi-Select Checklist, No Drag & Drop) -->
+        <div id="slotStudyPane" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">选择自习任务（可多选）</label>
+            <div id="studyMultiSelectList" class="max-h-36 overflow-y-auto custom-scroll p-2 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <!-- Populated by JS -->
+            </div>
+            <input id="studyCustomInput" type="text" placeholder="或补充自定义自习内容（可选）" class="mt-2 w-full px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <!-- 3 Time Triggers (Start / End / Duration -> Opens Alarm Wheel Card) -->
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="btnStudyPickStart" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-400 text-left transition">
+              <div class="text-[10px] text-slate-500">开始时间</div>
+              <div id="studyStartVal" class="text-sm font-bold text-indigo-700 mt-0.5">10:00</div>
+            </button>
+            <button type="button" id="btnStudyPickEnd" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-400 text-left transition">
+              <div class="text-[10px] text-slate-500">结束时间</div>
+              <div id="studyEndVal" class="text-sm font-bold text-slate-900 mt-0.5">11:00</div>
+            </button>
+            <button type="button" id="btnStudyPickDur" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-400 text-left transition">
+              <div class="text-[10px] text-slate-500">持续时间</div>
+              <div id="studyDurVal" class="text-sm font-bold text-emerald-700 mt-0.5">60分钟</div>
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">场地预约</label>
+            <div class="grid grid-cols-3 gap-2" id="venueRadioGroup">
+              <label class="cursor-pointer">
+                <input type="radio" name="studyVenue" value="宿舍" class="peer hidden" checked />
+                <div class="text-center py-2 px-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 peer-checked:bg-indigo-50 peer-checked:border-indigo-500 peer-checked:text-indigo-700 transition">🏠 宿舍</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="studyVenue" value="协同创新中心" class="peer hidden" />
+                <div class="text-center py-2 px-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-800 transition">🏛️ 协同创新中心</div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="studyVenue" value="空教室" class="peer hidden" />
+                <div class="text-center py-2 px-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-700 transition">🏫 空教室</div>
+              </label>
+            </div>
+            <div id="venueReminderTip" class="hidden mt-2 p-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-center gap-1.5">
+              <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600 shrink-0"></i>
+              <span>将在前一天 <strong>19:00</strong> 自动添加「协同创新中心预约提醒」</span>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <button id="btnSelectSlotOnly" type="button" class="text-[11px] text-emerald-700 hover:underline font-medium">仅选中时段去待办箱 →</button>
+            <button id="btnConfirmStudy" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">确认自习安排</button>
+          </div>
+        </div>
+
+        <!-- Direct Event Form -->
+        <div id="slotEventPane" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">日程名称 *</label>
+            <input id="directEvTitle" type="text" placeholder="例如：运动会观看 / 线性代数期中考试" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="btnDirectPickStart" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-400 text-left transition">
+              <div class="text-[10px] text-slate-500">开始时间</div>
+              <div id="directStartVal" class="text-sm font-bold text-indigo-700 mt-0.5">10:00</div>
+            </button>
+            <button type="button" id="btnDirectPickEnd" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-400 text-left transition">
+              <div class="text-[10px] text-slate-500">结束时间</div>
+              <div id="directEndVal" class="text-sm font-bold text-slate-900 mt-0.5">11:00</div>
+            </button>
+            <button type="button" id="btnDirectPickDur" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-400 text-left transition">
+              <div class="text-[10px] text-slate-500">持续时间</div>
+              <div id="directDurVal" class="text-sm font-bold text-emerald-700 mt-0.5">60分钟</div>
+            </button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">地点 (可选)</label>
+            <input id="directEvLoc" type="text" placeholder="例如：校田径场 / 4教302" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+          </div>
+          <div class="flex justify-end pt-2 border-t border-slate-100">
+            <button id="btnConfirmDirectEv" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-sm">添加到时间轴</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Fixed Bottom Navigation Bar (< lg): 时间轴 / 待办箱 / "+" / 专注 / 设置 -->
+  <nav id="mobileBottomBar" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-1 py-1.5 pb-[calc(6px+var(--safe-bottom))] grid grid-cols-5 items-center shadow-lg">
+    <button id="mobileTabTimeline" type="button" class="flex flex-col items-center justify-center py-1 rounded-xl text-indigo-600 transition">
+      <i data-lucide="calendar-days" class="w-5 h-5"></i>
+      <span class="text-[11px] font-semibold mt-0.5">时间轴</span>
+    </button>
+    <button id="mobileTabTasks" type="button" class="relative flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition">
+      <i data-lucide="check-square" class="w-5 h-5"></i>
+      <span class="text-[11px] font-medium mt-0.5">待办箱</span>
+      <span id="mobileTaskBadge" class="absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+    </button>
+    <button id="mobileNavNew" type="button" aria-label="新建" class="flex flex-col items-center justify-center">
+      <span class="w-12 h-10 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-md flex items-center justify-center transition">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+      </span>
+    </button>
+    <button id="mobileNavFocus" type="button" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition">
+      <i data-lucide="timer" class="w-5 h-5"></i>
+      <span class="text-[11px] font-medium mt-0.5">专注</span>
+    </button>
+    <button id="mobileNavSettings" type="button" class="flex flex-col items-center justify-center py-1 rounded-xl text-slate-600 transition">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="text-[11px] font-medium mt-0.5">设置</span>
+    </button>
+  </nav>
+
+  <!-- Modal: Alarm-Clock Scroll Wheel Picker Card -->
+  <div id="wheelPickerModal" class="hidden modal-backdrop fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xs w-full p-4 space-y-3 modal-card-anim">
+      <div class="flex items-center justify-between">
+        <h4 id="wheelTitle" class="text-sm font-bold text-slate-900">选择时间</h4>
+        <button id="btnCloseWheel" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="relative flex items-center justify-center gap-2 h-44 bg-slate-50 rounded-xl border border-slate-200 overflow-hidden px-3">
+        <div class="absolute inset-x-2 top-1/2 -translate-y-1/2 h-10 rounded-lg bg-indigo-50/80 border border-indigo-200 pointer-events-none"></div>
+        <div id="wheelColLeft" class="wheel-col relative z-10 flex-1 h-full overflow-y-auto py-16 text-center"></div>
+        <span id="wheelColon" class="relative z-10 font-bold text-slate-700">:</span>
+        <div id="wheelColRight" class="wheel-col relative z-10 flex-1 h-full overflow-y-auto py-16 text-center"></div>
+      </div>
+      <button id="btnConfirmWheel" type="button" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition">确定</button>
+    </div>
+  </div>
+
+  <!-- Modal: Course / Calendar Event Inner Sub-Tasks -->
+  <div id="calSubModal" class="hidden modal-backdrop fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full modal-card-anim max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="calSubCourseTitle" class="text-base font-bold text-slate-900 truncate">课程安排</h3>
+          <p id="calSubCourseMeta" class="text-xs text-slate-500 truncate mt-0.5"></p>
+        </div>
+        <button id="btnCloseCalSubModal" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5 overflow-y-auto custom-scroll">
+        <input type="hidden" id="calSubEventId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">课程内安排备注（可选）</label>
+          <input id="calSubNoteInput" type="text" placeholder="例如：这节课自己写高数作业 / 复习第3章" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-slate-700">课上小待办任务</label>
+            <button id="btnAddCalSubRow" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 font-medium inline-flex items-center gap-0.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> 添加一项
+            </button>
+          </div>
+          <div id="calSubItemsEditor" class="space-y-1.5"></div>
+          <p class="text-[11px] text-slate-400 mt-1.5">课程原标题保持不变，仅在卡片内部记录与勾选这段时间的具体任务。</p>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button id="btnCancelCalSubModal" type="button" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">取消</button>
+          <button id="btnSaveCalSubModal" type="button" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">保存内容</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 space-y-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'timeslot_planner_v1';
+      const DAY_START_MIN = 7 * 60;  // 07:00
+      const DAY_END_MIN = 23 * 60;   // 23:00
+
+      const DEFAULT_CATEGORIES = [
+        { id: 'homework', label: '课程作业', emoji: '📚', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200', timelineBg: 'bg-indigo-50 border-indigo-300', dot: 'bg-indigo-500' },
+        { id: 'study', label: '自习安排', emoji: '📖', badge: 'bg-teal-50 text-teal-700 border-teal-200', timelineBg: 'bg-teal-50 border-teal-300', dot: 'bg-teal-500' },
+        { id: 'errand', label: '生活琐事', emoji: '📦', badge: 'bg-amber-50 text-amber-700 border-amber-200', timelineBg: 'bg-amber-50 border-amber-300', dot: 'bg-amber-500' },
+        { id: 'shopping', label: '购物清单', emoji: '🛒', badge: 'bg-sky-50 text-sky-700 border-sky-200', timelineBg: 'bg-sky-50 border-sky-300', dot: 'bg-sky-500' }
+      ];
+      function getCategoryMeta(catId) {
+        const list = (state && Array.isArray(state.categories)) ? state.categories : DEFAULT_CATEGORIES;
+        return list.find(c => c.id === catId) || list[0] || DEFAULT_CATEGORIES[0];
+      }
+      const CATEGORY_META = new Proxy({}, { get: (_, k) => getCategoryMeta(k) });
+
+      function getLocalDateStr(d) {
+        const dt = d || new Date();
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const day = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      const TODAY_STR = getLocalDateStr(new Date());
+
+      function createDefaultState() {
+        return {
+          selectedDate: TODAY_STR,
+          activeCategory: 'all',
+          homeworkScope: 'all',
+          showCompleted: false,
+          selectedFreeSlot: null, // { startMin, endMin }
+          pickingTaskForSlot: false, // true only when user explicitly clicks "仅选中时段去待办箱"
+          pinnedMin: null, // clicked/dragged time marker on timeline
+          pinnedEndMin: null, // summoned by double-tapping the blue ruler to select a full study range
+          activeMobileTab: 'timeline',
+          themeMode: 'system',
+          settings: { notifyEnabled: true, leadMins: 30, dueDays: 1, soundEnabled: true, venueReminderEnabled: true, focusLockEnabled: true },
+          focusWhitelist: [],
+          categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
+          restBlocks: [
+            { id: 'rest-noon', title: '午休时段', startMin: 12 * 60 + 30, endMin: 14 * 60 + 30 }
+          ],
+          calendarEvents: [
+            { id: 'cal-1', date: TODAY_STR, title: '线性代数（上）', startMin: 8 * 60 + 20, endMin: 10 * 60, location: '4号教学楼 302', source: 'system' },
+            { id: 'cal-2', date: TODAY_STR, title: 'C语言程序设计实验', startMin: 14 * 60 + 30, endMin: 16 * 60 + 10, location: '信息学院机房 B201', source: 'system' },
+            { id: 'cal-3', date: TODAY_STR, title: '晚间社团技术例会', startMin: 19 * 60 + 30, endMin: 20 * 60 + 30, location: '学生活动中心 108', source: 'system' }
+          ],
+          tasks: [
+            {
+              id: 'task-1',
+              title: '线性代数第3章作业',
+              category: 'homework',
+              scope: 'short',
+              dueDate: TODAY_STR,
+              duration: 60,
+              note: '周一课前纸质版上交',
+              completed: false,
+              expanded: true,
+              scheduled: null, // { date, startMin, endMin }
+              subItems: [
+                { id: 's-1', text: '习题 3.1：T2(1)(3)、T5', done: true },
+                { id: 's-2', text: '习题 3.2：T1、T4、T7（求极大线性无关组）', done: false },
+                { id: 's-3', text: '教材 P89 思考题 T12', done: false }
+              ]
+            },
+            {
+              id: 'task-2',
+              title: 'C语言期末课程设计（长周期）',
+              category: 'homework',
+              scope: 'semester',
+              dueDate: '2027-01-10',
+              duration: 90,
+              note: '整学期大作业，分阶段推进',
+              completed: false,
+              expanded: false,
+              scheduled: null,
+              subItems: [
+                { id: 's-4', text: '确定选题与功能模块划分', done: true },
+                { id: 's-5', text: '编写链表存储与文件读写模块', done: false },
+                { id: 's-6', text: '绘制程序流程图并撰写报告', done: false }
+              ]
+            },
+            {
+              id: 'task-3',
+              title: '南门菜鸟驿站拿快递',
+              category: 'errand',
+              scope: 'short',
+              dueDate: TODAY_STR,
+              duration: 20,
+              note: '取件码：14-2-3081 / 21-1-0942（2个包裹）',
+              completed: false,
+              expanded: false,
+              scheduled: null,
+              subItems: []
+            },
+            {
+              id: 'task-4',
+              title: '周末超市 & 文具采购清单',
+              category: 'shopping',
+              scope: 'short',
+              dueDate: '',
+              duration: 45,
+              note: '校内超市 + 打印店顺路买齐',
+              completed: false,
+              expanded: true,
+              scheduled: null,
+              subItems: [
+                { id: 's-7', text: '0.5mm 黑色中性笔 × 3 支', done: false },
+                { id: 's-8', text: '抽纸 3 提装', done: false },
+                { id: 's-9', text: '纯牛奶 1 箱', done: false },
+                { id: 's-10', text: '线性代数辅导讲义打印', done: false }
+              ]
+            }
+          ]
+        };
+      }
+
+      let state = loadState();
+      let pendingScheduleContext = null; // { taskId, slot }
+
+      function mergeStateWithDefaults(parsed) {
+        const def = createDefaultState();
+        const merged = Object.assign({}, def, parsed);
+        merged.settings = Object.assign({}, def.settings, (parsed && parsed.settings) || {});
+        if (!Array.isArray(merged.categories) || merged.categories.length === 0) {
+          merged.categories = def.categories;
+        } else if (!merged.categories.some(c => c.id === 'study')) {
+          const studyDef = def.categories.find(c => c.id === 'study');
+          if (studyDef) merged.categories.splice(1, 0, studyDef);
+        }
+        if (!Array.isArray(merged.restBlocks)) {
+          merged.restBlocks = def.restBlocks;
+        }
+        if (!Array.isArray(merged.calendarEvents)) {
+          merged.calendarEvents = def.calendarEvents;
+        }
+        if (!Array.isArray(merged.focusWhitelist)) {
+          merged.focusWhitelist = [];
+        }
+        return merged;
+      }
+
+      function loadState() {
+        try {
+          if (window.AndroidBridge && window.AndroidBridge.hasDbData && window.AndroidBridge.hasDbData()) {
+            const dbRaw = window.AndroidBridge.loadDbState();
+            const parsedDb = JSON.parse(dbRaw);
+            if (parsedDb && Array.isArray(parsedDb.tasks)) {
+              return mergeStateWithDefaults(parsedDb);
+            }
+          }
+        } catch (e) {}
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.calendarEvents)) {
+              return mergeStateWithDefaults(parsed);
+            }
+          }
+        } catch (e) { /* ignore storage errors */ }
+        return createDefaultState();
+      }
+
+      function saveState() {
+        const json = JSON.stringify(state);
+        try {
+          localStorage.setItem(STORAGE_KEY, json);
+        } catch (e) {}
+        try {
+          if (window.AndroidBridge && window.AndroidBridge.saveDbState) {
+            window.AndroidBridge.saveDbState(json);
+          }
+        } catch (e) {}
+      }
+
+      // Time Helpers
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => el.classList.add('is-open'));
+        });
+      }
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('is-open');
+        setTimeout(() => {
+          if (!el.classList.contains('is-open')) el.classList.add('hidden');
+        }, 250);
+      }
+
+      function minToTime(min) {
+        const h = Math.floor(min / 60);
+        const m = min % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      }
+
+      function timeToMin(str) {
+        const [h, m] = str.split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = type === 'success'
+          ? 'bg-emerald-700 text-white'
+          : type === 'error'
+            ? 'bg-rose-600 text-white'
+            : 'bg-slate-800 text-white';
+        el.className = `${colors} px-4 py-2 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition-opacity duration-300`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 300);
+        }, 2800);
+      }
+
+      // Compute Timeline Blocks & Free Slots for Selected Date
+      function buildDayTimeline(dateStr) {
+        const busy = (state.restBlocks || []).map(rb => ({
+          kind: 'rest',
+          id: rb.id,
+          title: `${rb.title}（不安排）`,
+          startMin: rb.startMin,
+          endMin: rb.endMin
+        }));
+
+        state.calendarEvents
+          .filter(ev => ev.date === dateStr)
+          .forEach(ev => {
+            busy.push({
+              kind: 'calendar',
+              id: ev.id,
+              title: ev.title,
+              startMin: Math.max(DAY_START_MIN, ev.startMin),
+              endMin: Math.min(DAY_END_MIN, ev.endMin),
+              location: ev.location || '',
+              source: ev.source || 'system',
+              note: ev.note || '',
+              subItems: Array.isArray(ev.subItems) ? ev.subItems : []
+            });
+          });
+
+        state.tasks
+          .filter(t => t.scheduled && t.scheduled.date === dateStr)
+          .forEach(t => {
+            busy.push({
+              kind: 'task',
+              id: t.id,
+              task: t,
+              title: t.title,
+              startMin: Math.max(DAY_START_MIN, t.scheduled.startMin),
+              endMin: Math.min(DAY_END_MIN, t.scheduled.endMin)
+            });
+          });
+
+        busy.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+
+        const blocks = [];
+        let cursor = DAY_START_MIN;
+
+        busy.forEach(item => {
+          if (item.startMin > cursor) {
+            if (item.startMin - cursor >= 15) {
+              blocks.push({ kind: 'free', startMin: cursor, endMin: item.startMin });
+            }
+          }
+          blocks.push(item);
+          if (item.endMin > cursor) {
+            cursor = item.endMin;
+          }
+        });
+
+        if (DAY_END_MIN - cursor >= 15) {
+          blocks.push({ kind: 'free', startMin: cursor, endMin: DAY_END_MIN });
+        }
+
+        return blocks;
+      }
+
+      // Render All
+      function render() {
+        document.getElementById('datePicker').value = state.selectedDate;
+        document.getElementById('toggleShowCompleted').checked = state.showCompleted;
+
+        const blocks = buildDayTimeline(state.selectedDate);
+        const calCount = blocks.filter(b => b.kind === 'calendar').length;
+        const freeMins = blocks.filter(b => b.kind === 'free').reduce((acc, b) => acc + (b.endMin - b.startMin), 0);
+        const pendingCount = state.tasks.filter(t => !t.completed).length;
+
+        document.getElementById('statCalCount').textContent = calCount;
+        document.getElementById('statFreeMins').textContent = freeMins;
+        document.getElementById('mobileTaskBadge').textContent = pendingCount;
+
+        // Selection banner (only shown when explicitly selecting a slot for task inbox)
+        const banner = document.getElementById('selectionBanner');
+        if (state.selectedFreeSlot && state.pickingTaskForSlot) {
+          banner.classList.remove('hidden');
+          const dur = state.selectedFreeSlot.endMin - state.selectedFreeSlot.startMin;
+          document.getElementById('selectionBannerText').textContent =
+            `已选中空余时段 ${minToTime(state.selectedFreeSlot.startMin)} - ${minToTime(state.selectedFreeSlot.endMin)}（共 ${dur} 分钟），请点击右侧/下方待办任务安排！`;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        // View Routing (Timeline / Tasks / Focus / Settings)
+        const pTimeline = document.getElementById('panelTimeline');
+        const pTasks = document.getElementById('panelTasks');
+        const pFocus = document.getElementById('panelFocus');
+        const pSettings = document.getElementById('panelSettings');
+        const btnMT = document.getElementById('mobileTabTimeline');
+        const btnMK = document.getElementById('mobileTabTasks');
+        const btnMF = document.getElementById('mobileNavFocus');
+        const btnMS = document.getElementById('mobileNavSettings');
+        const btnDW = document.getElementById('desktopTabWorkspace');
+        const btnDF = document.getElementById('desktopTabFocus');
+        const btnDS = document.getElementById('desktopTabSettings');
+
+        pTimeline.classList.add('hidden'); pTimeline.classList.remove('lg:flex');
+        pTasks.classList.add('hidden'); pTasks.classList.remove('lg:flex');
+        pFocus.classList.add('hidden');
+        pSettings.classList.add('hidden');
+
+        btnMT.className = 'flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition';
+        btnMK.className = 'relative flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition';
+        btnMF.className = 'flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition';
+        btnMS.className = 'flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 transition';
+        btnDW.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-indigo-600 transition';
+        btnDF.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-indigo-600 transition';
+        btnDS.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-indigo-600 transition';
+
+        if (state.activeMobileTab === 'focus') {
+          pFocus.classList.remove('hidden');
+          btnMF.className = 'flex flex-col items-center justify-center py-1 rounded-xl text-indigo-600 bg-indigo-50/80 transition';
+          btnDF.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-indigo-600 shadow-2xs transition';
+        } else if (state.activeMobileTab === 'settings') {
+          pSettings.classList.remove('hidden');
+          btnMS.className = 'flex flex-col items-center justify-center py-1 rounded-xl text-indigo-600 bg-indigo-50/80 transition';
+          btnDS.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-indigo-600 shadow-2xs transition';
+          renderSettingsPage();
+        } else if (state.activeMobileTab === 'tasks') {
+          pTasks.classList.remove('hidden');
+          pTimeline.classList.add('lg:flex');
+          pTasks.classList.add('lg:flex');
+          btnMK.className = 'relative flex flex-col items-center justify-center py-1 rounded-xl text-indigo-600 bg-indigo-50/80 transition';
+          btnDW.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs transition';
+        } else {
+          pTimeline.classList.remove('hidden');
+          pTimeline.classList.add('lg:flex');
+          pTasks.classList.add('lg:flex');
+          btnMT.className = 'flex flex-col items-center justify-center py-1 rounded-xl text-indigo-600 bg-indigo-50/80 transition';
+          btnDW.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-2xs transition';
+        }
+
+        renderCategoryTabsAndSelect();
+        renderTimeline(blocks);
+        renderTasks();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      const PX_PER_HOUR = 64;
+
+      function renderTimeline(blocks) {
+        const container = document.getElementById('timelineContainer');
+        const totalHours = (DAY_END_MIN - DAY_START_MIN) / 60;
+        const totalHeight = totalHours * PX_PER_HOUR;
+
+        let hourLinesHtml = '';
+        for (let h = 7; h <= 23; h++) {
+          const top = (h - 7) * PX_PER_HOUR;
+          hourLinesHtml += `
+            <div class="absolute left-0 right-0 flex items-start pointer-events-none" style="top:${top}px;">
+              <span class="w-12 sm:w-14 pr-2 text-right text-[11px] font-medium text-slate-400 -mt-2 select-none">${String(h).padStart(2, '0')}:00</span>
+              <div class="flex-1 border-t border-slate-100"></div>
+            </div>
+            ${h < 23 ? `<div class="absolute left-12 sm:left-14 right-0 border-t border-dashed border-slate-100/80 pointer-events-none" style="top:${top + PX_PER_HOUR / 2}px;"></div>` : ''}
+          `;
+        }
+
+        // Current time red line if viewing today
+        let nowLineHtml = '';
+        if (state.selectedDate === TODAY_STR) {
+          const now = new Date();
+          const nowMin = now.getHours() * 60 + now.getMinutes();
+          if (nowMin >= DAY_START_MIN && nowMin <= DAY_END_MIN) {
+            const nowTop = ((nowMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+            nowLineHtml = `
+              <div class="absolute left-11 sm:left-13 right-0 z-20 flex items-center pointer-events-none" style="top:${nowTop}px;">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500 -ml-1 shadow-xs"></span>
+                <div class="flex-1 h-[2px] bg-rose-500"></div>
+              </div>
+            `;
+          }
+        }
+
+        // Blocks positioned proportionally
+        const blocksHtml = blocks.map(b => {
+          const top = ((b.startMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+          const height = Math.max(24, ((b.endMin - b.startMin) / 60) * PX_PER_HOUR);
+          const timeLabel = `${minToTime(b.startMin)} - ${minToTime(b.endMin)}`;
+          const dur = b.endMin - b.startMin;
+
+          if (b.kind === 'free') {
+            return `
+              <div data-free-start="${b.startMin}" data-free-end="${b.endMin}"
+                style="top:${top + 1}px; height:${Math.max(20, height - 2)}px;"
+                class="free-slot-card absolute left-14 sm:left-16 right-1 rounded-lg cursor-pointer transition">
+              </div>
+            `;
+          }
+
+          if (b.kind === 'rest') {
+            return `
+              <div style="top:${top + 1}px; height:${Math.max(26, height - 2)}px;"
+                class="absolute left-14 sm:left-16 right-1 rounded-lg border border-dashed border-slate-200 bg-slate-100/60 px-2.5 py-1.5 z-10 flex items-center justify-between pointer-events-none select-none">
+                <span class="text-xs font-medium text-slate-400">☕ ${timeLabel} · ${escapeHtml(b.title)}</span>
+              </div>
+            `;
+          }
+
+          if (b.kind === 'calendar') {
+            const compact = dur <= 45;
+            const evSubs = Array.isArray(b.subItems) ? b.subItems : [];
+            const evDone = evSubs.filter(s => s.done).length;
+            const subSummary = evSubs.length > 0
+              ? evSubs.filter(s => !s.done).slice(0, 2).map(s => `□ ${s.text}`).join(' · ') || '✓ 课内任务已全部完成'
+              : '';
+            return `
+              <div data-cal-card="${b.id}" style="top:${top + 1}px; height:${Math.max(26, height - 2)}px;"
+                class="cal-event-card cursor-pointer absolute left-14 sm:left-16 right-1 rounded-lg border-l-4 border-slate-500 bg-slate-100/95 hover:bg-slate-200/80 px-2.5 py-1 shadow-2xs z-10 flex items-start justify-between gap-2 overflow-hidden transition">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[11px] font-semibold text-slate-500">${timeLabel}</span>
+                    <span class="text-[10px] px-1 py-0 rounded ${b.source === 'focus' ? 'bg-rose-100 text-rose-700' : 'bg-slate-200/90 text-slate-600'} font-medium">${b.source === 'focus' ? '🎯 专注记录' : '系统日历'}</span>
+                    ${evSubs.length > 0 ? `<span class="text-[10px] px-1.5 py-0 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">📋 ${evDone}/${evSubs.length}</span>` : ''}
+                    ${compact ? `<span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(b.title)}</span>` : ''}
+                  </div>
+                  ${!compact ? `<div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${escapeHtml(b.title)}</div>` : ''}
+                  ${!compact && (b.note || subSummary) ? `<div class="text-[11px] text-indigo-700 truncate">${escapeHtml([b.note, subSummary].filter(Boolean).join(' · '))}</div>` : (!compact && b.location ? `<div class="text-[11px] text-slate-500 truncate flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i>${escapeHtml(b.location)}</div>` : '')}
+                </div>
+                <button type="button" data-del-cal="${b.id}" class="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-white/70 shrink-0" title="移除此日程">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `;
+          }
+
+          // Scheduled Task
+          const meta = CATEGORY_META[b.task.category] || CATEGORY_META.errand;
+          const isDone = b.task.studyStatus === 'completed' || b.task.completed;
+          const isIncomplete = b.task.studyStatus === 'incomplete' && !b.task.completed;
+          const borderCol = isDone
+            ? 'border-l-emerald-600 bg-emerald-50/95'
+            : isIncomplete
+              ? 'border-l-rose-500 bg-rose-50/95'
+              : (b.task.category === 'homework' ? 'border-l-indigo-500 bg-indigo-50/95'
+                : b.task.category === 'study' ? 'border-l-teal-500 bg-teal-50/95'
+                : b.task.category === 'shopping' ? 'border-l-sky-500 bg-sky-50/95'
+                : 'border-l-amber-500 bg-amber-50/95');
+          const compact = dur <= 40;
+          return `
+            <div style="top:${top + 1}px; height:${Math.max(26, height - 2)}px;"
+              class="absolute left-14 sm:left-16 right-1 rounded-lg border-l-4 ${borderCol} px-2.5 py-1 shadow-xs z-10 flex items-start justify-between gap-2 overflow-hidden">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-bold text-slate-700">${timeLabel}</span>
+                  <span class="text-[10px] px-1 rounded border ${meta.badge} font-medium">${meta.emoji} ${meta.label}</span>
+                  ${compact ? `<span class="text-xs font-bold text-slate-900 truncate ${b.task.completed ? 'line-through opacity-60' : ''}">${escapeHtml(b.title)}</span>` : ''}
+                </div>
+                ${!compact ? `<div class="text-xs sm:text-sm font-bold text-slate-900 truncate ${b.task.completed ? 'line-through opacity-60' : ''}">${escapeHtml(b.title)}</div>` : ''}
+                ${!compact && b.task.note ? `<div class="text-[11px] text-slate-600 truncate">${escapeHtml(b.task.note)}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-edit-scheduled="${b.task.id}" class="p-1 rounded bg-white/80 text-slate-600 hover:text-indigo-600 border border-slate-200" title="编辑自习">
+                  <i data-lucide="pencil" class="w-3 h-3"></i>
+                </button>
+                <button type="button" data-toggle-done="${b.task.id}" class="p-1 rounded ${b.task.completed ? 'bg-emerald-600 text-white' : 'bg-white/80 text-slate-600 hover:text-emerald-600'} border border-slate-200" title="标记完成">
+                  <i data-lucide="check" class="w-3 h-3"></i>
+                </button>
+                <button type="button" data-unschedule="${b.task.id}" class="p-1 rounded bg-white/80 text-slate-500 hover:text-rose-600 border border-slate-200" title="移出时间轴">
+                  <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        let pinnedLineHtml = '';
+        if (state.pinnedMin !== null && state.pinnedMin >= DAY_START_MIN && state.pinnedMin <= DAY_END_MIN) {
+          const pinTop = ((state.pinnedMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+          const hasRange = state.pinnedEndMin !== null && state.pinnedEndMin > state.pinnedMin && state.pinnedEndMin <= DAY_END_MIN;
+          const endTop = hasRange ? ((state.pinnedEndMin - DAY_START_MIN) / 60) * PX_PER_HOUR : pinTop;
+          const shadeHeight = hasRange ? Math.max(8, endTop - pinTop) : 0;
+          pinnedLineHtml = `
+            <div id="pinnedRangeShade" class="${hasRange ? '' : 'hidden '}absolute left-14 sm:left-16 right-1 z-[25] rounded-lg bg-indigo-500/20 border border-indigo-400/60 pointer-events-none" style="top:${pinTop}px; height:${shadeHeight}px;"></div>
+            <div id="pinnedTimeRuler" data-drag-ruler="start" class="absolute left-11 sm:left-13 right-0 z-[35] flex items-center py-3 -my-3 cursor-ns-resize select-none" style="top:${pinTop}px; transform: translateY(-50%); touch-action: none;">
+              <span id="pinnedTimeLabel" class="px-1.5 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-bold shadow-md -ml-1">${hasRange ? `⇅ 起 ${minToTime(state.pinnedMin)}` : `⇅ ${minToTime(state.pinnedMin)} · 下拉选时长`}</span>
+              <div class="flex-1 h-[2px] border-t-2 border-dashed border-indigo-500"></div>
+              <button type="button" data-clear-ruler="1" class="${hasRange ? 'hidden ' : ''}mr-2 w-5 h-5 rounded-full bg-slate-800/75 text-white text-[11px] font-bold flex items-center justify-center shadow-sm" title="清除标尺">×</button>
+            </div>
+            <div id="pinnedEndTimeRuler" data-drag-ruler="end" class="${hasRange ? '' : 'hidden '}absolute left-11 sm:left-13 right-0 z-[35] flex items-center py-3 -my-3 cursor-ns-resize select-none" style="top:${endTop}px; transform: translateY(-50%); touch-action: none;">
+              <span id="pinnedEndTimeLabel" class="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold shadow-md -ml-1">${hasRange ? `⇅ 止 ${minToTime(state.pinnedEndMin)} (${state.pinnedEndMin - state.pinnedMin}分)` : '⇅ 止 00:00'}</span>
+              <div class="flex-1 h-[2px] border-t-2 border-dashed border-sky-500"></div>
+              <div class="flex items-center gap-1 mr-2">
+                <button id="pinnedArrangeBtn" type="button" data-open-slot-modal="1" class="px-2.5 py-1 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold shadow-md transition">${hasRange ? `+ 安排 ${minToTime(state.pinnedMin)}-${minToTime(state.pinnedEndMin)}` : '+ 安排'}</button>
+                <button type="button" data-clear-ruler="1" class="w-6 h-6 rounded-full bg-slate-800/80 text-white text-xs font-bold flex items-center justify-center shadow-md" title="清除时间标尺">×</button>
+              </div>
+            </div>
+          `;
+        }
+
+        const liveRulerHtml = `
+          <div id="timelineLiveRuler" class="hidden absolute left-11 sm:left-13 right-0 z-40 flex items-center pointer-events-none" style="top:0px; transform: translateY(-50%);">
+            <span id="timelineLiveRulerLabel" class="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold shadow-xs -ml-1">07:00</span>
+            <div class="flex-1 h-[2px] border-t-2 border-dashed border-sky-500"></div>
+          </div>
+        `;
+
+        container.innerHTML = `
+          <div id="timelineCanvas" class="relative w-full" style="height:${totalHeight + 20}px;">
+            ${hourLinesHtml}
+            ${nowLineHtml}
+            ${pinnedLineHtml}
+            ${liveRulerHtml}
+            ${blocksHtml}
+          </div>
+        `;
+      }
+
+      function renderTasks() {
+        // Category tabs rendered dynamically by renderCategoryTabsAndSelect()
+
+        const scopeBar = document.getElementById('homeworkScopeBar');
+        if (state.activeCategory === 'homework' || state.activeCategory === 'all') {
+          scopeBar.classList.remove('hidden');
+          document.querySelectorAll('.hw-scope-btn').forEach(btn => {
+            const active = btn.dataset.scope === state.homeworkScope;
+            btn.className = active
+              ? 'hw-scope-btn px-2 py-0.5 rounded bg-indigo-100 text-indigo-700 font-medium'
+              : 'hw-scope-btn px-2 py-0.5 rounded bg-slate-100 text-slate-600 hover:bg-slate-200';
+          });
+        } else {
+          scopeBar.classList.add('hidden');
+        }
+
+        const filtered = state.tasks.filter(t => {
+          if (!state.showCompleted && t.completed) return false;
+          if (state.activeCategory !== 'all' && t.category !== state.activeCategory) return false;
+          if ((state.activeCategory === 'homework' || state.activeCategory === 'all') &&
+              state.homeworkScope !== 'all' && t.category === 'homework' && t.scope !== state.homeworkScope) {
+            return false;
+          }
+          return true;
+        });
+
+        const container = document.getElementById('taskListContainer');
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">当前分类暂无待办任务，点击右上角「新建待办」添加</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(t => {
+          const meta = CATEGORY_META[t.category] || CATEGORY_META.errand;
+          const hasSub = Array.isArray(t.subItems) && t.subItems.length > 0;
+          const doneSub = hasSub ? t.subItems.filter(s => s.done).length : 0;
+          const isSchedMode = Boolean(state.selectedFreeSlot);
+
+          return `
+            <div data-task-card="${t.id}"
+              class="rounded-xl border ${isSchedMode ? 'border-emerald-300 hover:border-emerald-500 hover:bg-emerald-50/40 cursor-pointer' : 'border-slate-200 bg-white'} p-3.5 transition shadow-2xs">
+              <!-- Top Row: Checkbox + Badges + Actions -->
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <button type="button" data-toggle-done="${t.id}" class="w-4 h-4 rounded border ${t.completed ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'} flex items-center justify-center shrink-0">
+                    ${t.completed ? '<i data-lucide="check" class="w-3 h-3"></i>' : ''}
+                  </button>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded border ${meta.badge} font-medium">${meta.emoji} ${meta.label}</span>
+                  ${t.category === 'homework' ? `
+                    <span class="text-[10px] px-1.5 py-0.5 rounded ${t.scope === 'semester' ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-rose-50 text-rose-700 border border-rose-200'} font-medium">
+                      ${t.scope === 'semester' ? '整学期任务' : '近期截止'}
+                    </span>
+                  ` : ''}
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-quick-schedule="${t.id}"
+                    class="px-2 py-1 rounded-lg text-xs font-semibold ${isSchedMode ? 'bg-emerald-600 text-white' : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'} transition">
+                    ${isSchedMode ? '填入时段' : '排程'}
+                  </button>
+                  <button type="button" data-edit-task="${t.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 transition" title="编辑">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-del-task="${t.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="删除">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Full-Width Content: Title + Note + Due Date -->
+              <div class="pl-6">
+                <div class="text-sm font-bold text-slate-900 ${t.completed ? 'line-through text-slate-400' : ''}">${escapeHtml(t.title)}</div>
+                ${(t.note || (t.dueDate && t.category !== 'shopping')) ? `
+                  <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                    ${t.note ? `<span>${escapeHtml(t.note)}</span>` : ''}
+                    ${(t.dueDate && t.category !== 'shopping') ? `<span class="text-[11px] text-slate-400">· 截止 ${t.dueDate}</span>` : ''}
+                  </div>
+                ` : ''}
+                ${t.scheduled ? `<p class="text-[11px] text-emerald-700 font-medium mt-1">✓ 已排程：${t.scheduled.date} ${minToTime(t.scheduled.startMin)}-${minToTime(t.scheduled.endMin)}</p>` : ''}
+              </div>
+
+              ${hasSub ? `
+                <div class="mt-2 pt-2 border-t border-slate-100">
+                  <button type="button" data-toggle-expand="${t.id}" class="w-full flex items-center justify-between text-xs font-medium text-slate-600 hover:text-indigo-600">
+                    <span>${t.category === 'homework' ? '布置题目明细' : '具体清单'}（${doneSub}/${t.subItems.length}）</span>
+                    <i data-lucide="${t.expanded ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                  </button>
+                  ${t.expanded ? `
+                    <ul class="mt-1.5 space-y-1">
+                      ${t.subItems.map(sub => `
+                        <li class="flex items-start gap-2 text-xs text-slate-700">
+                          <input type="checkbox" data-toggle-sub="${t.id}::${sub.id}" ${sub.done ? 'checked' : ''} class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                          <span class="${sub.done ? 'line-through text-slate-400' : ''}">${escapeHtml(sub.text)}</span>
+                        </li>
+                      `).join('')}
+                    </ul>
+                  ` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      function overlapsRestWindow(startMin, endMin) {
+        return (state.restBlocks || []).some(rb => startMin < rb.endMin && endMin > rb.startMin);
+      }
+
+      function setupQuarterRange(rangeEl, labelEl, minVal, maxVal) {
+        const safeMin = Math.ceil(minVal / 15) * 15;
+        const safeMax = Math.max(safeMin, Math.floor(maxVal / 15) * 15);
+        rangeEl.min = String(safeMin);
+        rangeEl.max = String(safeMax);
+        rangeEl.step = '15';
+        rangeEl.value = String(safeMin);
+        labelEl.textContent = minToTime(safeMin);
+        rangeEl.oninput = () => {
+          labelEl.textContent = minToTime(Number(rangeEl.value));
+        };
+      }
+
+      // Open Schedule Confirmation Modal
+      function openScheduleModal(taskId, slot) {
+        const task = state.tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        let targetSlot = slot;
+        if (!targetSlot) {
+          const blocks = buildDayTimeline(state.selectedDate);
+          const freeSlots = blocks.filter(b => b.kind === 'free');
+          targetSlot = freeSlots.find(s => (s.endMin - s.startMin) >= task.duration) || freeSlots[0];
+        }
+        if (!targetSlot) {
+          showToast('当前日期没有足够的空余时间段，请切换日期或调整日程', 'error');
+          return;
+        }
+
+        pendingScheduleContext = { taskId, slot: targetSlot };
+        const maxDur = targetSlot.endMin - targetSlot.startMin;
+        const initDur = Math.min(task.duration, maxDur);
+
+        document.getElementById('schedTaskTitle').textContent = task.title;
+        document.getElementById('schedSlotWindow').textContent =
+          `空余窗口：${state.selectedDate} ${minToTime(targetSlot.startMin)} - ${minToTime(targetSlot.endMin)}（可用 ${maxDur} 分钟）`;
+        setupQuarterRange(document.getElementById('schedStartRange'), document.getElementById('schedStartLabel'), targetSlot.startMin, targetSlot.endMin - 15);
+        const durSel = document.getElementById('schedDurationInput');
+        const snappedDur = Math.max(15, Math.min(180, Math.round(initDur / 15) * 15));
+        durSel.value = String(snappedDur);
+        document.getElementById('schedWarnMsg').classList.add('hidden');
+        openModal('scheduleModal');
+      }
+
+      // ICS Parser (RFC 5545)
+      function parseIcsText(icsText) {
+        const unfolded = icsText.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+        const lines = unfolded.split(/\r?\n/);
+        const events = [];
+        let cur = null;
+
+        function parseIcsDateTime(val) {
+          if (!val) return null;
+          const clean = val.trim();
+          const m = clean.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/);
+          if (!m) return null;
+          const [, y, mo, d, hh, mm, ss, isUtc] = m;
+          if (!hh) {
+            return { date: `${y}-${mo}-${d}`, min: DAY_START_MIN, allDay: true };
+          }
+          let dt;
+          if (isUtc) {
+            dt = new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(hh), Number(mm), Number(ss || 0)));
+          } else {
+            dt = new Date(Number(y), Number(mo) - 1, Number(d), Number(hh), Number(mm), Number(ss || 0));
+          }
+          return {
+            date: getLocalDateStr(dt),
+            min: dt.getHours() * 60 + dt.getMinutes(),
+            allDay: false
+          };
+        }
+
+        for (const line of lines) {
+          if (line === 'BEGIN:VEVENT') {
+            cur = {};
+          } else if (line === 'END:VEVENT') {
+            if (cur && cur.title && cur.start && !cur.start.allDay) {
+              const endMin = cur.end && cur.end.date === cur.start.date
+                ? cur.end.min
+                : Math.min(DAY_END_MIN, cur.start.min + 60);
+              if (endMin > cur.start.min) {
+                events.push({
+                  id: 'ics-' + Math.random().toString(36).slice(2, 9),
+                  date: cur.start.date,
+                  title: cur.title,
+                  startMin: cur.start.min,
+                  endMin: endMin,
+                  location: cur.location || '',
+                  source: 'system'
+                });
+              }
+            }
+            cur = null;
+          } else if (cur) {
+            const idx = line.indexOf(':');
+            if (idx === -1) continue;
+            const keyPart = line.slice(0, idx).split(';')[0].toUpperCase();
+            const val = line.slice(idx + 1).replace(/\\n/g, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';');
+            if (keyPart === 'SUMMARY') cur.title = val;
+            else if (keyPart === 'DTSTART') cur.start = parseIcsDateTime(val);
+            else if (keyPart === 'DTEND') cur.end = parseIcsDateTime(val);
+            else if (keyPart === 'LOCATION') cur.location = val;
+          }
+        }
+        return events;
+      }
+
+      // ICS Generator
+      function exportToIcs() {
+        const scheduledTasks = state.tasks.filter(t => t.scheduled);
+        const targetEvents = scheduledTasks.length > 0
+          ? scheduledTasks.map(t => ({
+              date: t.scheduled.date,
+              startMin: t.scheduled.startMin,
+              endMin: t.scheduled.endMin,
+              title: `[${CATEGORY_META[t.category]?.label || '待办'}] ${t.title}`,
+              desc: [t.note, ...(t.subItems || []).map(s => `${s.done ? '[已完成]' : '[未完成]'} ${s.text}`)].filter(Boolean).join('\\n')
+            }))
+          : state.calendarEvents.filter(e => e.date === state.selectedDate).map(e => ({
+              date: e.date,
+              startMin: e.startMin,
+              endMin: e.endMin,
+              title: e.title,
+              desc: e.location || ''
+            }));
+
+        if (targetEvents.length === 0) {
+          showToast('当前没有已排程的任务或日程可导出', 'error');
+          return;
+        }
+
+        function fmtIcsDT(dateStr, min) {
+          const d = dateStr.replace(/-/g, '');
+          const hh = String(Math.floor(min / 60)).padStart(2, '0');
+          const mm = String(min % 60).padStart(2, '0');
+          return `${d}T${hh}${mm}00`;
+        }
+
+        const vevents = targetEvents.map((ev, i) => [
+          'BEGIN:VEVENT',
+          `UID:timeslot-${Date.now()}-${i}@vivo-planner`,
+          `DTSTAMP:${fmtIcsDT(TODAY_STR, 12 * 60)}`,
+          `DTSTART:${fmtIcsDT(ev.date, ev.startMin)}`,
+          `DTEND:${fmtIcsDT(ev.date, ev.endMin)}`,
+          `SUMMARY:${ev.title}`,
+          ev.desc ? `DESCRIPTION:${ev.desc}` : '',
+          'END:VEVENT'
+        ].filter(Boolean).join('\r\n')).join('\r\n');
+
+        const icsContent = [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'PRODID:-//TimeSlot Planner//CN',
+          'CALSCALE:GREGORIAN',
+          vevents,
+          'END:VCALENDAR'
+        ].join('\r\n');
+
+        const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `timeslot_schedule_${state.selectedDate}.ics`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`已导出 ${targetEvents.length} 条日程为 .ics，可在手机日历中打开导入`, 'success');
+      }
+
+      // Task Modal Helpers
+      function addSubItemRow(text = '', done = false) {
+        const container = document.getElementById('subItemsEditor');
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 sub-item-row';
+        row.innerHTML = `
+          <input type="checkbox" ${done ? 'checked' : ''} class="sub-done rounded border-slate-300 text-indigo-600" />
+          <input type="text" value="${escapeHtml(text)}" placeholder="输入题号或清单项..." class="sub-text flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" class="btn-remove-sub p-1 text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        `;
+        container.appendChild(row);
+        row.querySelector('.btn-remove-sub').addEventListener('click', () => row.remove());
+        if (window.lucide) lucide.createIcons();
+      }
+
+      let editTaskSched = null;
+
+      function syncEditTaskSchedDisplay() {
+        if (!editTaskSched) return;
+        document.getElementById('taskSchedDateLabel').textContent = editTaskSched.date;
+        document.getElementById('editTaskSchedStartVal').textContent = minToTime(editTaskSched.startMin);
+        document.getElementById('editTaskSchedEndVal').textContent = minToTime(editTaskSched.endMin);
+      }
+
+      document.getElementById('btnEditTaskSchedStart').addEventListener('click', () => {
+        if (!editTaskSched) return;
+        openWheelPicker('调整开始时间', 'time', editTaskSched.startMin, val => {
+          const dur = Math.max(15, editTaskSched.endMin - editTaskSched.startMin);
+          editTaskSched.startMin = Math.min(DAY_END_MIN - 15, val);
+          editTaskSched.endMin = Math.min(DAY_END_MIN, editTaskSched.startMin + dur);
+          syncEditTaskSchedDisplay();
+        });
+      });
+
+      document.getElementById('btnEditTaskSchedEnd').addEventListener('click', () => {
+        if (!editTaskSched) return;
+        openWheelPicker('调整结束时间', 'time', editTaskSched.endMin, val => {
+          if (val <= editTaskSched.startMin) {
+            showToast('结束时间需晚于开始时间', 'error');
+            return;
+          }
+          editTaskSched.endMin = val;
+          syncEditTaskSchedDisplay();
+        });
+      });
+
+      function openTaskModal(taskId = null) {
+        const modal = document.getElementById('taskModal');
+        const editor = document.getElementById('subItemsEditor');
+        editor.innerHTML = '';
+        editTaskSched = null;
+
+        if (taskId) {
+          const t = state.tasks.find(x => x.id === taskId);
+          if (!t) return;
+          document.getElementById('taskModalTitle').textContent = t.category === 'study' ? '编辑自习安排' : '编辑待办任务';
+          document.getElementById('taskIdInput').value = t.id;
+          document.getElementById('taskTitleInput').value = t.title;
+          document.getElementById('taskCategoryInput').value = t.category;
+          // duration removed from form
+          document.getElementById('taskScopeInput').value = t.scope || 'short';
+          document.getElementById('taskDueDateInput').value = t.category === 'homework' ? (t.dueDate || state.selectedDate) : '';
+          document.getElementById('taskNoteInput').value = t.note || '';
+          (t.subItems || []).forEach(s => addSubItemRow(s.text, s.done));
+          if (t.scheduled) {
+            editTaskSched = { ...t.scheduled };
+            document.getElementById('taskScheduledBox').classList.remove('hidden');
+            syncEditTaskSchedDisplay();
+          } else {
+            document.getElementById('taskScheduledBox').classList.add('hidden');
+          }
+        } else {
+          const defaultCat = state.activeCategory === 'all' ? 'homework' : state.activeCategory;
+          document.getElementById('taskModalTitle').textContent = '新建待办任务';
+          document.getElementById('taskIdInput').value = '';
+          document.getElementById('taskTitleInput').value = '';
+          document.getElementById('taskCategoryInput').value = defaultCat;
+          // duration removed from form
+          document.getElementById('taskScopeInput').value = 'short';
+          document.getElementById('taskDueDateInput').value = defaultCat === 'homework' ? state.selectedDate : '';
+          document.getElementById('taskNoteInput').value = '';
+          document.getElementById('taskScheduledBox').classList.add('hidden');
+          addSubItemRow('');
+        }
+
+        toggleHomeworkFields();
+        switchCreateMode('task');
+        document.getElementById('createModeTabs').classList.toggle('hidden', Boolean(taskId));
+        openModal('taskModal');
+      }
+
+      function toggleHomeworkFields() {
+        const cat = document.getElementById('taskCategoryInput').value;
+        const isHw = cat === 'homework';
+        document.getElementById('homeworkFields').classList.toggle('hidden', !isHw);
+        const dueEl = document.getElementById('taskDueDateInput');
+        if (isHw && !dueEl.value) {
+          dueEl.value = state.selectedDate;
+        } else if (!isHw) {
+          dueEl.value = '';
+        }
+      }
+
+      // Event Bindings
+      document.getElementById('datePicker').addEventListener('change', e => {
+        if (e.target.value) {
+          state.selectedDate = e.target.value;
+          state.selectedFreeSlot = null;
+          state.pickingTaskForSlot = false;
+          state.pinnedMin = null;
+          state.pinnedEndMin = null;
+          saveState();
+          render();
+          window.syncNativeCalendarForDate(state.selectedDate);
+        }
+      });
+
+      document.getElementById('btnPrevDay').addEventListener('click', () => {
+        const d = new Date(state.selectedDate + 'T12:00:00');
+        d.setDate(d.getDate() - 1);
+        state.selectedDate = getLocalDateStr(d);
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        state.pinnedMin = null;
+        state.pinnedEndMin = null;
+        saveState();
+        render();
+        window.syncNativeCalendarForDate(state.selectedDate);
+      });
+
+      document.getElementById('btnNextDay').addEventListener('click', () => {
+        const d = new Date(state.selectedDate + 'T12:00:00');
+        d.setDate(d.getDate() + 1);
+        state.selectedDate = getLocalDateStr(d);
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        state.pinnedMin = null;
+        state.pinnedEndMin = null;
+        saveState();
+        render();
+        window.syncNativeCalendarForDate(state.selectedDate);
+      });
+
+      document.getElementById('btnToday').addEventListener('click', () => {
+        state.selectedDate = TODAY_STR;
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        state.pinnedMin = null;
+        state.pinnedEndMin = null;
+        saveState();
+        render();
+        window.syncNativeCalendarForDate(state.selectedDate);
+      });
+
+      document.getElementById('btnClearSelection').addEventListener('click', () => {
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        render();
+      });
+
+      document.getElementById('mobileTabTimeline').addEventListener('click', () => {
+        state.activeMobileTab = 'timeline';
+        render();
+      });
+      document.getElementById('mobileTabTasks').addEventListener('click', () => {
+        state.activeMobileTab = 'tasks';
+        render();
+      });
+
+      document.getElementById('categoryTabs').addEventListener('click', e => {
+        const btn = e.target.closest('.cat-tab');
+        if (!btn) return;
+        state.activeCategory = btn.dataset.cat;
+        saveState();
+        render();
+      });
+
+      document.getElementById('homeworkScopeBar').addEventListener('click', e => {
+        const btn = e.target.closest('.hw-scope-btn');
+        if (!btn) return;
+        state.homeworkScope = btn.dataset.scope;
+        saveState();
+        render();
+      });
+
+      document.getElementById('toggleShowCompleted').addEventListener('change', e => {
+        state.showCompleted = e.target.checked;
+        saveState();
+        render();
+      });
+
+      // Timeline Delegation & Tap-to-Pin + Pull-Down-to-Summon-End-Ruler (release finishes selection)
+      const timelineContainerEl = document.getElementById('timelineContainer');
+      let timelinePressState = null;
+
+      function getTimelinePosFromClientY(clientY) {
+        const canvas = document.getElementById('timelineCanvas');
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+        const maxTop = ((DAY_END_MIN - DAY_START_MIN) / 60) * PX_PER_HOUR;
+        const relY = Math.max(0, Math.min(maxTop, clientY - rect.top));
+        const rawMin = DAY_START_MIN + (relY / PX_PER_HOUR) * 60;
+        const snappedMin = Math.max(DAY_START_MIN, Math.min(DAY_END_MIN, Math.round(rawMin / 15) * 15));
+        return { relY, snappedMin };
+      }
+
+      function findFreeSlotContaining(minVal) {
+        if (minVal === null) return null;
+        const cards = document.querySelectorAll('#timelineCanvas .free-slot-card');
+        for (const card of cards) {
+          const s = Number(card.dataset.freeStart);
+          const e = Number(card.dataset.freeEnd);
+          if (minVal >= s && minVal <= e) {
+            return { startMin: s, endMin: e };
+          }
+        }
+        return null;
+      }
+
+      function showLiveTimeRuler(minVal, exactTop = null) {
+        const ruler = document.getElementById('timelineLiveRuler');
+        const label = document.getElementById('timelineLiveRulerLabel');
+        if (!ruler || !label || minVal === null) return;
+        const top = exactTop !== null ? exactTop : ((minVal - DAY_START_MIN) / 60) * PX_PER_HOUR;
+        ruler.style.top = `${top}px`;
+        label.textContent = minToTime(minVal);
+        ruler.classList.remove('hidden');
+      }
+
+      function hideLiveTimeRuler() {
+        const ruler = document.getElementById('timelineLiveRuler');
+        if (ruler) ruler.classList.add('hidden');
+      }
+
+      function showPullDownEndPreview(startMin, pos) {
+        const clampedEnd = Math.max(startMin + 15, Math.min(DAY_END_MIN, pos.snappedMin));
+        const startTop = ((startMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+        const endTop = Math.max(startTop + 12, pos.relY);
+
+        const startLbl = document.getElementById('pinnedTimeLabel');
+        if (startLbl) startLbl.textContent = `⇅ 起 ${minToTime(startMin)}`;
+
+        const endRuler = document.getElementById('pinnedEndTimeRuler');
+        if (endRuler) {
+          endRuler.classList.remove('hidden');
+          endRuler.style.top = `${endTop}px`;
+        }
+        const endLbl = document.getElementById('pinnedEndTimeLabel');
+        if (endLbl) endLbl.textContent = `⇅ 止 ${minToTime(clampedEnd)} (${clampedEnd - startMin}分)`;
+
+        const arrangeBtn = document.getElementById('pinnedArrangeBtn');
+        if (arrangeBtn) arrangeBtn.textContent = `+ 安排 ${minToTime(startMin)}-${minToTime(clampedEnd)}`;
+
+        const shade = document.getElementById('pinnedRangeShade');
+        if (shade) {
+          shade.classList.remove('hidden');
+          shade.style.top = `${startTop}px`;
+          shade.style.height = `${Math.max(8, endTop - startTop)}px`;
+        }
+        return clampedEnd;
+      }
+
+      function updateDraggedRulerVisual(pos, dragRole) {
+        if (dragRole === 'end') {
+          const minEnd = (state.pinnedMin !== null ? state.pinnedMin + 15 : DAY_START_MIN + 15);
+          const clampedEnd = Math.max(minEnd, Math.min(DAY_END_MIN, pos.snappedMin));
+          const startTop = ((state.pinnedMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+          const endTop = Math.max(startTop + 12, pos.relY);
+          const endRuler = document.getElementById('pinnedEndTimeRuler');
+          if (endRuler) endRuler.style.top = `${endTop}px`;
+          const endLbl = document.getElementById('pinnedEndTimeLabel');
+          if (endLbl) endLbl.textContent = `⇅ 止 ${minToTime(clampedEnd)} (${clampedEnd - state.pinnedMin}分)`;
+          const btn = document.getElementById('pinnedArrangeBtn');
+          if (btn && state.pinnedMin !== null) btn.textContent = `+ 安排 ${minToTime(state.pinnedMin)}-${minToTime(clampedEnd)}`;
+          const shade = document.getElementById('pinnedRangeShade');
+          if (shade && state.pinnedMin !== null) {
+            shade.style.height = `${Math.max(8, endTop - startTop)}px`;
+          }
+          timelinePressState.snappedMin = clampedEnd;
+          return;
+        }
+
+        // Dragging start ruler:
+        // If no end ruler yet and user pulls DOWN -> keep start anchored and summon second blue line!
+        if (!timelinePressState.summonedEnd && state.pinnedEndMin === null && (pos.relY - timelinePressState.anchorTop) > 10) {
+          timelinePressState.summonedEnd = true;
+        }
+        if (timelinePressState.summonedEnd) {
+          timelinePressState.snappedMin = showPullDownEndPreview(timelinePressState.anchorMin, pos);
+          return;
+        }
+
+        const maxStart = (state.pinnedEndMin !== null ? state.pinnedEndMin - 15 : DAY_END_MIN);
+        const clampedStart = Math.max(DAY_START_MIN, Math.min(maxStart, pos.snappedMin));
+        const pinned = document.getElementById('pinnedTimeRuler');
+        if (pinned) {
+          pinned.style.top = `${pos.relY}px`;
+          const lbl = document.getElementById('pinnedTimeLabel');
+          if (lbl) {
+            lbl.textContent = state.pinnedEndMin !== null
+              ? `⇅ 起 ${minToTime(clampedStart)}`
+              : `⇅ ${minToTime(clampedStart)} · 下拉选时长`;
+          }
+          const btn = document.getElementById('pinnedArrangeBtn');
+          if (btn && state.pinnedEndMin !== null) {
+            btn.textContent = `+ 安排 ${minToTime(clampedStart)}-${minToTime(state.pinnedEndMin)}`;
+          }
+          const shade = document.getElementById('pinnedRangeShade');
+          if (shade && state.pinnedEndMin !== null) {
+            const endTop = ((state.pinnedEndMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+            shade.style.top = `${pos.relY}px`;
+            shade.style.height = `${Math.max(8, endTop - pos.relY)}px`;
+          }
+        }
+        timelinePressState.snappedMin = clampedStart;
+      }
+
+      timelineContainerEl.addEventListener('pointerdown', e => {
+        if (e.target.closest('[data-open-slot-modal], [data-clear-ruler], [data-del-cal], [data-unschedule], [data-toggle-done], [data-edit-scheduled]')) {
+          timelinePressState = null;
+          return;
+        }
+        const pos = getTimelinePosFromClientY(e.clientY);
+        if (!pos) return;
+        const rulerEl = e.target.closest('[data-drag-ruler]');
+        const dragRole = rulerEl ? rulerEl.dataset.dragRuler : null;
+        const anchorMin = (dragRole === 'start' && state.pinnedMin !== null) ? state.pinnedMin : pos.snappedMin;
+        const anchorTop = ((anchorMin - DAY_START_MIN) / 60) * PX_PER_HOUR;
+        timelinePressState = {
+          pointerId: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          moved: false,
+          hasMovedPastTap: false,
+          draggingRuler: Boolean(dragRole),
+          dragRole: dragRole || 'start',
+          anchorMin,
+          anchorTop,
+          summonedEnd: false,
+          snappedMin: pos.snappedMin
+        };
+        if (dragRole) {
+          try { timelineContainerEl.setPointerCapture(e.pointerId); } catch (_) {}
+        } else {
+          showLiveTimeRuler(pos.snappedMin, pos.relY);
+        }
+      });
+
+      timelineContainerEl.addEventListener('touchmove', e => {
+        if (timelinePressState && timelinePressState.draggingRuler) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      timelineContainerEl.addEventListener('pointermove', e => {
+        if (timelinePressState) {
+          const pos = getTimelinePosFromClientY(e.clientY);
+          if (!pos) return;
+          const distMoved = Math.abs(e.clientY - timelinePressState.y) > 6 || Math.abs(e.clientX - timelinePressState.x) > 6;
+          if (timelinePressState.draggingRuler) {
+            if (distMoved) timelinePressState.hasMovedPastTap = true;
+            timelinePressState.moved = true;
+            updateDraggedRulerVisual(pos, timelinePressState.dragRole);
+            return;
+          }
+          if (distMoved) {
+            timelinePressState.moved = true;
+            timelinePressState.hasMovedPastTap = true;
+            hideLiveTimeRuler();
+            return;
+          }
+          timelinePressState.snappedMin = pos.snappedMin;
+          showLiveTimeRuler(pos.snappedMin, pos.relY);
+        } else if (e.pointerType === 'mouse') {
+          const pos = getTimelinePosFromClientY(e.clientY);
+          if (pos) showLiveTimeRuler(pos.snappedMin, pos.relY);
+        }
+      });
+
+      function openModalForPinnedRange() {
+        if (state.pinnedMin === null || state.pinnedEndMin === null || state.pinnedEndMin <= state.pinnedMin) return;
+        const containingSlot = findFreeSlotContaining(state.pinnedMin);
+        const targetSlot = (containingSlot && state.pinnedEndMin <= containingSlot.endMin)
+          ? containingSlot
+          : { startMin: state.pinnedMin, endMin: state.pinnedEndMin };
+        openSlotActionModal(targetSlot, state.pinnedMin, state.pinnedEndMin);
+      }
+
+      function finishTimelineDrag() {
+        hideLiveTimeRuler();
+        if (timelinePressState && timelinePressState.draggingRuler) {
+          const { hasMovedPastTap, dragRole, snappedMin, summonedEnd, anchorMin } = timelinePressState;
+          timelinePressState = null;
+          if (!hasMovedPastTap) return true;
+
+          if (summonedEnd) {
+            const safeEnd = Math.max(anchorMin + 15, Math.min(DAY_END_MIN, snappedMin));
+            state.pinnedMin = anchorMin;
+            state.pinnedEndMin = safeEnd;
+            state.selectedFreeSlot = findFreeSlotContaining(anchorMin) || { startMin: anchorMin, endMin: safeEnd };
+            render();
+            openModalForPinnedRange();
+            return true;
+          }
+
+          if (dragRole === 'end') {
+            const minEnd = (state.pinnedMin !== null ? state.pinnedMin + 15 : DAY_START_MIN + 15);
+            state.pinnedEndMin = Math.max(minEnd, Math.min(DAY_END_MIN, snappedMin));
+            render();
+            openModalForPinnedRange();
+            return true;
+          }
+
+          if (state.pinnedEndMin !== null) {
+            state.pinnedMin = Math.max(DAY_START_MIN, Math.min(state.pinnedEndMin - 15, snappedMin));
+            render();
+            return true;
+          }
+
+          state.pinnedMin = snappedMin;
+          state.selectedFreeSlot = findFreeSlotContaining(snappedMin);
+          render();
+          return true;
+        }
+        return false;
+      }
+
+      timelineContainerEl.addEventListener('pointerup', e => {
+        try { timelineContainerEl.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (finishTimelineDrag()) {
+          timelinePressState = { suppressNextClick: true };
+        }
+      });
+      timelineContainerEl.addEventListener('pointercancel', () => {
+        timelinePressState = null;
+        hideLiveTimeRuler();
+      });
+      timelineContainerEl.addEventListener('pointerleave', () => {
+        if (!timelinePressState || !timelinePressState.draggingRuler) {
+          hideLiveTimeRuler();
+        }
+      });
+
+      timelineContainerEl.addEventListener('click', e => {
+        if (timelinePressState && timelinePressState.suppressNextClick) {
+          timelinePressState = null;
+          return;
+        }
+        const wasMoved = timelinePressState && timelinePressState.moved;
+        timelinePressState = null;
+        hideLiveTimeRuler();
+
+        const clearRulerBtn = e.target.closest('[data-clear-ruler]');
+        if (clearRulerBtn) {
+          state.pinnedMin = null;
+          state.pinnedEndMin = null;
+          state.selectedFreeSlot = null;
+          state.pickingTaskForSlot = false;
+          render();
+          return;
+        }
+
+        const delCalBtn = e.target.closest('[data-del-cal]');
+        if (delCalBtn) {
+          const id = delCalBtn.dataset.delCal;
+          state.calendarEvents = state.calendarEvents.filter(ev => ev.id !== id);
+          saveState();
+          render();
+          showToast('已移除该日程');
+          return;
+        }
+
+        const editSchedBtn = e.target.closest('[data-edit-scheduled]');
+        if (editSchedBtn) {
+          openTaskModal(editSchedBtn.dataset.editScheduled);
+          return;
+        }
+
+        const unschedBtn = e.target.closest('[data-unschedule]');
+        if (unschedBtn) {
+          const id = unschedBtn.dataset.unschedule;
+          const t = state.tasks.find(x => x.id === id);
+          if (t) t.scheduled = null;
+          saveState();
+          render();
+          showToast('已将任务移回待办箱');
+          return;
+        }
+
+        const doneBtn = e.target.closest('[data-toggle-done]');
+        if (doneBtn) {
+          const t = state.tasks.find(x => x.id === doneBtn.dataset.toggleDone);
+          if (t) t.completed = !t.completed;
+          saveState();
+          render();
+          return;
+        }
+
+        const calCard = e.target.closest('[data-cal-card]');
+        if (calCard) {
+          openCalSubModal(calCard.dataset.calCard);
+          return;
+        }
+
+        const openRulerModalBtn = e.target.closest('[data-open-slot-modal]');
+        if (openRulerModalBtn) {
+          openModalForPinnedRange();
+          return;
+        }
+
+        if (wasMoved) return;
+
+        // Ordinary tap on timeline places the single blue ruler and keeps it still
+        const freeCard = e.target.closest('.free-slot-card');
+        if (freeCard) {
+          const startMin = Number(freeCard.dataset.freeStart);
+          const endMin = Number(freeCard.dataset.freeEnd);
+          const pos = getTimelinePosFromClientY(e.clientY);
+          const rawClicked = pos ? pos.snappedMin : Math.ceil(startMin / 15) * 15;
+          const clickedMin = Math.max(startMin, Math.min(endMin - 15, rawClicked));
+          state.selectedFreeSlot = { startMin, endMin };
+          state.pinnedMin = clickedMin;
+          state.pinnedEndMin = null;
+          state.pickingTaskForSlot = false;
+          render();
+        }
+      });
+
+      // Course / Calendar Event Inner Sub-Tasks Modal
+      function addCalSubRow(text = '', done = false) {
+        const container = document.getElementById('calSubItemsEditor');
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-1.5 cal-sub-row';
+        row.innerHTML = `
+          <input type="checkbox" ${done ? 'checked' : ''} class="cal-sub-done rounded border-slate-300 text-indigo-600" />
+          <input type="text" value="${escapeHtml(text)}" placeholder="输入这节课内要做的具体小任务..." class="cal-sub-text flex-1 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="button" class="btn-remove-cal-sub p-1 text-slate-400 hover:text-rose-600"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+        `;
+        container.appendChild(row);
+        row.querySelector('.btn-remove-cal-sub').addEventListener('click', () => row.remove());
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function openCalSubModal(eventId) {
+        const ev = state.calendarEvents.find(x => x.id === eventId);
+        if (!ev) return;
+        document.getElementById('calSubEventId').value = ev.id;
+        document.getElementById('calSubCourseTitle').textContent = ev.title;
+        document.getElementById('calSubCourseMeta').textContent =
+          `${ev.date} ${minToTime(ev.startMin)} - ${minToTime(ev.endMin)}${ev.location ? ' · ' + ev.location : ''}`;
+        document.getElementById('calSubNoteInput').value = ev.note || '';
+        const editor = document.getElementById('calSubItemsEditor');
+        editor.innerHTML = '';
+        const subs = Array.isArray(ev.subItems) ? ev.subItems : [];
+        if (subs.length > 0) {
+          subs.forEach(s => addCalSubRow(s.text, s.done));
+        } else {
+          addCalSubRow('');
+        }
+        openModal('calSubModal');
+      }
+
+      document.getElementById('btnAddCalSubRow').addEventListener('click', () => addCalSubRow(''));
+      document.getElementById('btnCloseCalSubModal').addEventListener('click', () => closeModal('calSubModal'));
+      document.getElementById('btnCancelCalSubModal').addEventListener('click', () => closeModal('calSubModal'));
+      document.getElementById('btnSaveCalSubModal').addEventListener('click', () => {
+        const id = document.getElementById('calSubEventId').value;
+        const ev = state.calendarEvents.find(x => x.id === id);
+        if (!ev) return;
+        ev.note = document.getElementById('calSubNoteInput').value.trim();
+        ev.subItems = Array.from(document.querySelectorAll('#calSubItemsEditor .cal-sub-row'))
+          .map(r => ({
+            id: 'cs-' + Math.random().toString(36).slice(2, 8),
+            text: r.querySelector('.cal-sub-text').value.trim(),
+            done: r.querySelector('.cal-sub-done').checked
+          }))
+          .filter(s => s.text.length > 0);
+        saveState();
+        closeModal('calSubModal');
+        render();
+        showToast('已保存课程内待办安排', 'success');
+      });
+
+      // Task List Delegation
+      document.getElementById('taskListContainer').addEventListener('click', e => {
+        const subChk = e.target.closest('[data-toggle-sub]');
+        if (subChk) {
+          const [taskId, subId] = subChk.dataset.toggleSub.split('::');
+          const t = state.tasks.find(x => x.id === taskId);
+          const sub = t?.subItems?.find(s => s.id === subId);
+          if (sub) sub.done = subChk.checked;
+          saveState();
+          render();
+          return;
+        }
+
+        const expandBtn = e.target.closest('[data-toggle-expand]');
+        if (expandBtn) {
+          const t = state.tasks.find(x => x.id === expandBtn.dataset.toggleExpand);
+          if (t) t.expanded = !t.expanded;
+          saveState();
+          render();
+          return;
+        }
+
+        const doneBtn = e.target.closest('[data-toggle-done]');
+        if (doneBtn) {
+          const t = state.tasks.find(x => x.id === doneBtn.dataset.toggleDone);
+          if (t) t.completed = !t.completed;
+          saveState();
+          render();
+          return;
+        }
+
+        const editBtn = e.target.closest('[data-edit-task]');
+        if (editBtn) {
+          openTaskModal(editBtn.dataset.editTask);
+          return;
+        }
+
+        const delBtn = e.target.closest('[data-del-task]');
+        if (delBtn) {
+          state.tasks = state.tasks.filter(x => x.id !== delBtn.dataset.delTask);
+          saveState();
+          render();
+          showToast('已删除待办');
+          return;
+        }
+
+        const schedBtn = e.target.closest('[data-quick-schedule]');
+        if (schedBtn) {
+          openScheduleModal(schedBtn.dataset.quickSchedule, state.selectedFreeSlot);
+          return;
+        }
+
+        // Clicking anywhere on task card when a free slot is selected
+        if (state.selectedFreeSlot) {
+          const card = e.target.closest('[data-task-card]');
+          if (card) {
+            openScheduleModal(card.dataset.taskCard, state.selectedFreeSlot);
+          }
+        }
+      });
+
+      // Task Modal Events
+      document.getElementById('btnNewTask').addEventListener('click', () => openTaskModal());
+      document.getElementById('btnCloseTaskModal').addEventListener('click', () => closeModal('taskModal'));
+      document.getElementById('btnCancelTaskModal').addEventListener('click', () => closeModal('taskModal'));
+      document.getElementById('taskCategoryInput').addEventListener('change', toggleHomeworkFields);
+      document.getElementById('btnAddSubItemRow').addEventListener('click', () => addSubItemRow(''));
+
+      document.getElementById('taskForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('taskIdInput').value;
+        const subRows = Array.from(document.querySelectorAll('#subItemsEditor .sub-item-row'));
+        const subItems = subRows
+          .map(r => ({
+            id: 's-' + Math.random().toString(36).slice(2, 8),
+            text: r.querySelector('.sub-text').value.trim(),
+            done: r.querySelector('.sub-done').checked
+          }))
+          .filter(s => s.text.length > 0);
+
+        const category = document.getElementById('taskCategoryInput').value;
+        const isHomework = category === 'homework';
+        const payload = {
+          title: document.getElementById('taskTitleInput').value.trim(),
+          category,
+          duration: 60,
+          scope: isHomework ? document.getElementById('taskScopeInput').value : 'short',
+          dueDate: isHomework ? document.getElementById('taskDueDateInput').value : '',
+          note: document.getElementById('taskNoteInput').value.trim(),
+          subItems
+        };
+
+        if (!payload.title) return;
+
+        if (id) {
+          const existing = state.tasks.find(t => t.id === id);
+          if (existing) {
+            Object.assign(existing, payload);
+            if (editTaskSched && existing.scheduled) {
+              existing.scheduled = { ...editTaskSched };
+            }
+          }
+          showToast(payload.category === 'study' ? '已更新自习安排' : '已更新待办任务', 'success');
+        } else {
+          state.tasks.unshift({
+            id: 'task-' + Date.now(),
+            completed: false,
+            expanded: subItems.length > 0,
+            scheduled: null,
+            ...payload
+          });
+          showToast('已添加新待办', 'success');
+        }
+
+        saveState();
+        closeModal('taskModal');
+        render();
+      });
+
+      // Schedule Modal Events
+      document.getElementById('btnCloseScheduleModal').addEventListener('click', () => closeModal('scheduleModal'));
+      document.getElementById('btnCancelSchedule').addEventListener('click', () => closeModal('scheduleModal'));
+      document.getElementById('btnConfirmSchedule').addEventListener('click', () => {
+        if (!pendingScheduleContext) return;
+        const { taskId, slot } = pendingScheduleContext;
+        const startMin = Number(document.getElementById('schedStartRange').value);
+        const dur = Number(document.getElementById('schedDurationInput').value) || 30;
+        const endMin = startMin + dur;
+
+        if (startMin < slot.startMin || endMin > slot.endMin) {
+          const warn = document.getElementById('schedWarnMsg');
+          warn.textContent = `所选时间超出空余窗口 (${minToTime(slot.startMin)} - ${minToTime(slot.endMin)})，请调小耗时或调整开始时间`;
+          warn.classList.remove('hidden');
+          return;
+        }
+
+        const task = state.tasks.find(t => t.id === taskId);
+        if (task) {
+          task.scheduled = { date: state.selectedDate, startMin, endMin };
+        }
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        state.pinnedMin = null;
+        state.pinnedEndMin = null;
+        state.activeMobileTab = 'timeline';
+        saveState();
+        closeModal('scheduleModal');
+        render();
+        showToast('已成功安排到空余时间！', 'success');
+      });
+
+      // Unified Create Modal Tabs (新建待办 / 新建日程)
+      function switchCreateMode(mode) {
+        const isTask = mode === 'task';
+        document.getElementById('taskForm').classList.toggle('hidden', !isTask);
+        document.getElementById('unifiedEventForm').classList.toggle('hidden', isTask);
+        document.getElementById('createTabTask').className = isTask
+          ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition'
+          : 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        document.getElementById('createTabEvent').className = !isTask
+          ? 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition'
+          : 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      }
+      document.getElementById('createTabTask').addEventListener('click', () => switchCreateMode('task'));
+      document.getElementById('createTabEvent').addEventListener('click', () => switchCreateMode('event'));
+      document.getElementById('btnCancelUnifiedEv').addEventListener('click', () => closeModal('taskModal'));
+
+      document.getElementById('unifiedEventForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('calTitleInput').value.trim();
+        const startMin = timeToMin(document.getElementById('calStartInput').value);
+        const endMin = timeToMin(document.getElementById('calEndInput').value);
+        const location = document.getElementById('calLocInput').value.trim();
+        if (!title || endMin <= startMin) {
+          showToast('请填写名称并确保结束时间晚于开始时间', 'error');
+          return;
+        }
+        state.calendarEvents.push({
+          id: 'cal-' + Date.now(),
+          date: state.selectedDate,
+          title,
+          startMin,
+          endMin,
+          location,
+          source: 'system'
+        });
+        if (window.AndroidBridge && window.AndroidBridge.insertCalendarEvent) {
+          window.AndroidBridge.insertCalendarEvent(state.selectedDate, startMin, endMin, title, '', location);
+        }
+        saveState();
+        closeModal('taskModal');
+        document.getElementById('unifiedEventForm').reset();
+        render();
+        showToast('已添加到当日日程', 'success');
+      });
+
+      // ICS Import & Export
+      document.getElementById('icsFileInput').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const imported = parseIcsText(ev.target.result || '');
+          if (imported.length === 0) {
+            showToast('未在 .ics 文件中识别到带具体时间的日程', 'error');
+            return;
+          }
+          state.calendarEvents = [...state.calendarEvents, ...imported];
+          const firstDate = imported[0].date;
+          state.selectedDate = firstDate;
+          saveState();
+          render();
+          showToast(`成功导入 ${imported.length} 条系统日程（已切换至 ${firstDate}）`, 'success');
+        };
+        reader.readAsText(file, 'utf-8');
+        e.target.value = '';
+      });
+
+      document.getElementById('btnExportIcs').addEventListener('click', exportToIcs);
+
+      // Settings & Urgent Deadline Notification Engine
+      if (!state.settings) {
+        state.settings = { notifyEnabled: true, leadMins: 30, dueDays: 1, soundEnabled: true };
+      }
+
+      function playAlertBeep() {
+        if (!state.settings?.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } catch (e) { /* ignore audio error */ }
+      }
+
+      function sendSystemNotification(title, body) {
+        try {
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification(title, { body });
+          }
+        } catch (e) { /* ignore notification error */ }
+      }
+
+      let notifiedKeys = new Set();
+
+      function checkUrgentReminders(forceShow = false) {
+        if (!state.settings?.notifyEnabled && !forceShow) return;
+        const leadMins = Number(state.settings?.leadMins ?? 30);
+        const dueDays = Number(state.settings?.dueDays ?? 1);
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const todayMidnight = new Date(TODAY_STR + 'T00:00:00').getTime();
+
+        const alerts = [];
+
+        state.tasks.forEach(t => {
+          if (t.completed) return;
+          if (t.scheduled && t.scheduled.date === TODAY_STR) {
+            const diff = t.scheduled.startMin - nowMin;
+            if (diff >= 0 && diff <= leadMins) {
+              alerts.push(`「${t.title}」将在 ${diff} 分钟后开始 (${minToTime(t.scheduled.startMin)})`);
+            }
+          }
+          if (t.dueDate && t.category !== 'shopping') {
+            const dueMidnight = new Date(t.dueDate + 'T00:00:00').getTime();
+            const dayDiff = Math.round((dueMidnight - todayMidnight) / 86400000);
+            if (dayDiff < 0) {
+              alerts.push(`「${t.title}」已逾期 ${Math.abs(dayDiff)} 天，请抓紧处理！`);
+            } else if (dayDiff <= dueDays) {
+              alerts.push(`「${t.title}」${dayDiff === 0 ? '今天截止' : `还有 ${dayDiff} 天截止`}，来不及啦请尽快安排！`);
+            }
+          }
+        });
+
+        const banner = document.getElementById('urgentAlertBanner');
+        const textEl = document.getElementById('urgentAlertText');
+        if (alerts.length > 0) {
+          const msg = alerts[0] + (alerts.length > 1 ? `（另有 ${alerts.length - 1} 项临期）` : '');
+          textEl.textContent = msg;
+          banner.classList.remove('hidden');
+
+          const key = alerts.join('|');
+          if (forceShow || !notifiedKeys.has(key)) {
+            notifiedKeys.add(key);
+            playAlertBeep();
+            sendSystemNotification('时隙规划 · 临期提醒', msg);
+            if (window.AndroidBridge && window.AndroidBridge.showNotification) { window.AndroidBridge.showNotification('时隙规划 · 临期提醒', msg); }
+          }
+        } else {
+          banner.classList.add('hidden');
+          if (forceShow) showToast('目前没有即将逾期或临近开始的任务', 'success');
+        }
+      }
+
+      document.getElementById('btnDismissUrgent').addEventListener('click', () => {
+        document.getElementById('urgentAlertBanner').classList.add('hidden');
+      });
+
+      // === Theme (Dark / Light / System) ===
+      function applyTheme() {
+        const mode = state.themeMode || 'system';
+        const prefersDark = (window.AndroidBridge && window.AndroidBridge.isSystemDarkMode)
+          ? Boolean(window.AndroidBridge.isSystemDarkMode())
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const isDark = mode === 'dark' || (mode === 'system' && prefersDark);
+        document.documentElement.classList.toggle('dark', isDark);
+        if (window.AndroidBridge && window.AndroidBridge.setStatusBarDark) { window.AndroidBridge.setStatusBarDark(isDark); }
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          const active = btn.dataset.theme === mode;
+          btn.className = active
+            ? 'theme-btn py-2 rounded-xl text-xs font-semibold border border-indigo-500 bg-indigo-600 text-white transition'
+            : 'theme-btn py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700 transition';
+        });
+      }
+      window.onNativeThemeChanged = function() {
+        if ((state.themeMode || 'system') === 'system') applyTheme();
+      };
+      if (window.matchMedia) {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if ((state.themeMode || 'system') === 'system') applyTheme();
+        });
+      }
+      document.getElementById('themeModeGroup').addEventListener('click', e => {
+        const btn = e.target.closest('.theme-btn');
+        if (!btn) return;
+        state.themeMode = btn.dataset.theme;
+        saveState();
+        applyTheme();
+      });
+
+      function renderSettingsPage() {
+        applyTheme();
+        document.getElementById('setNotifyEnabled').checked = Boolean(state.settings.notifyEnabled);
+        document.getElementById('setLeadMins').value = String(state.settings.leadMins);
+        document.getElementById('setDueDays').value = String(state.settings.dueDays);
+        document.getElementById('setSoundEnabled').checked = Boolean(state.settings.soundEnabled);
+        document.getElementById('setVenueReminderEnabled').checked = state.settings.venueReminderEnabled !== false;
+        document.getElementById('setFocusLockEnabled').checked = state.settings.focusLockEnabled !== false;
+        renderWhitelistSection();
+
+        // Categories Editor
+        const catList = document.getElementById('settingsCatList');
+        const cats = state.categories || DEFAULT_CATEGORIES;
+        catList.innerHTML = cats.map((c, idx) => `
+          <div class="flex items-center gap-2">
+            <input type="text" data-cat-emoji="${idx}" value="${escapeHtml(c.emoji)}" class="w-11 text-center py-1.5 text-sm border border-slate-200 rounded-lg" />
+            <input type="text" data-cat-label="${idx}" value="${escapeHtml(c.label)}" class="flex-1 px-2.5 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg" />
+            ${cats.length > 1 ? `<button type="button" data-del-cat="${idx}" class="p-1.5 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}
+          </div>
+        `).join('');
+
+        // Rest Blocks Editor
+        const restList = document.getElementById('settingsRestList');
+        const rests = state.restBlocks || [];
+        restList.innerHTML = rests.map((rb, idx) => `
+          <div class="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200">
+            <input type="text" data-rest-title="${idx}" value="${escapeHtml(rb.title)}" class="w-24 sm:w-28 px-2 py-1 text-xs font-semibold border border-slate-200 rounded-lg" />
+            <input type="time" data-rest-start="${idx}" value="${minToTime(rb.startMin)}" class="px-2 py-1 text-xs border border-slate-200 rounded-lg" />
+            <span class="text-xs text-slate-400">-</span>
+            <input type="time" data-rest-end="${idx}" value="${minToTime(rb.endMin)}" class="px-2 py-1 text-xs border border-slate-200 rounded-lg" />
+            <button type="button" data-del-rest="${idx}" class="ml-auto p-1 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+        `).join('');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      document.getElementById('btnAddCategory').addEventListener('click', () => {
+        if (!state.categories) state.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+        state.categories.push({
+          id: 'cat-' + Date.now(),
+          label: '新分类',
+          emoji: '📌',
+          badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          timelineBg: 'bg-emerald-50 border-emerald-300',
+          dot: 'bg-emerald-500'
+        });
+        saveState();
+        renderSettingsPage();
+      });
+
+      document.getElementById('settingsCatList').addEventListener('click', e => {
+        const del = e.target.closest('[data-del-cat]');
+        if (!del) return;
+        const idx = Number(del.dataset.delCat);
+        state.categories.splice(idx, 1);
+        saveState();
+        renderSettingsPage();
+      });
+
+      document.getElementById('btnAddRestBlock').addEventListener('click', () => {
+        if (!state.restBlocks) state.restBlocks = [];
+        state.restBlocks.push({ id: 'rest-' + Date.now(), title: '休息时段', startMin: 17 * 60 + 30, endMin: 18 * 60 + 30 });
+        saveState();
+        renderSettingsPage();
+      });
+
+      document.getElementById('settingsRestList').addEventListener('click', e => {
+        const del = e.target.closest('[data-del-rest]');
+        if (!del) return;
+        const idx = Number(del.dataset.delRest);
+        state.restBlocks.splice(idx, 1);
+        saveState();
+        renderSettingsPage();
+      });
+
+      function openSettingsPage() {
+        state.activeMobileTab = 'settings';
+        render();
+      }
+      document.getElementById('desktopTabSettings').addEventListener('click', openSettingsPage);
+      document.getElementById('mobileNavSettings').addEventListener('click', openSettingsPage);
+
+      document.getElementById('btnReqBrowserNotify').addEventListener('click', () => {
+        if (!('Notification' in window)) {
+          showToast('当前浏览器不支持系统通知，将使用应用内横幅提醒', 'error');
+          return;
+        }
+        Notification.requestPermission().then(perm => {
+          showToast(perm === 'granted' ? '已授权系统通知！' : '未获得系统通知权限，将使用应用内提醒', perm === 'granted' ? 'success' : 'info');
+        });
+      });
+
+      function syncSettingsFromDom() {
+        document.querySelectorAll('[data-cat-label]').forEach(inp => {
+          const idx = Number(inp.dataset.catLabel);
+          if (state.categories[idx]) state.categories[idx].label = inp.value.trim() || '未命名';
+        });
+        document.querySelectorAll('[data-cat-emoji]').forEach(inp => {
+          const idx = Number(inp.dataset.catEmoji);
+          if (state.categories[idx]) state.categories[idx].emoji = inp.value.trim() || '📌';
+        });
+
+        document.querySelectorAll('[data-rest-title]').forEach(inp => {
+          const idx = Number(inp.dataset.restTitle);
+          if (state.restBlocks[idx]) state.restBlocks[idx].title = inp.value.trim() || '休息时段';
+        });
+        document.querySelectorAll('[data-rest-start]').forEach(inp => {
+          const idx = Number(inp.dataset.restStart);
+          if (state.restBlocks[idx] && inp.value) state.restBlocks[idx].startMin = timeToMin(inp.value);
+        });
+        document.querySelectorAll('[data-rest-end]').forEach(inp => {
+          const idx = Number(inp.dataset.restEnd);
+          if (state.restBlocks[idx] && inp.value) state.restBlocks[idx].endMin = timeToMin(inp.value);
+        });
+
+        state.settings = {
+          notifyEnabled: document.getElementById('setNotifyEnabled').checked,
+          leadMins: Number(document.getElementById('setLeadMins').value),
+          dueDays: Number(document.getElementById('setDueDays').value),
+          soundEnabled: document.getElementById('setSoundEnabled').checked,
+          venueReminderEnabled: document.getElementById('setVenueReminderEnabled').checked,
+          focusLockEnabled: document.getElementById('setFocusLockEnabled').checked
+        };
+        saveState();
+      }
+
+      let cachedInstalledApps = null;
+      function loadInstalledApps() {
+        if (cachedInstalledApps !== null) return cachedInstalledApps;
+        if (window.AndroidBridge && window.AndroidBridge.getInstalledAppsJson) {
+          try {
+            cachedInstalledApps = JSON.parse(window.AndroidBridge.getInstalledAppsJson() || '[]');
+            return cachedInstalledApps;
+          } catch (e) {}
+        }
+        cachedInstalledApps = [];
+        return cachedInstalledApps;
+      }
+
+      function renderWhitelistSection() {
+        const usageEl = document.getElementById('permUsageStatus');
+        const overlayEl = document.getElementById('permOverlayStatus');
+        const hasBridge = Boolean(window.AndroidBridge && window.AndroidBridge.hasUsageStatsPermission);
+        if (hasBridge) {
+          const uOk = window.AndroidBridge.hasUsageStatsPermission();
+          const oOk = window.AndroidBridge.hasOverlayPermission();
+          usageEl.textContent = uOk ? '✓ 已授权' : '✗ 未授权（点击右侧开启）';
+          usageEl.className = uOk ? 'text-[11px] text-emerald-700 font-semibold' : 'text-[11px] text-rose-600 font-medium';
+          overlayEl.textContent = oOk ? '✓ 已授权' : '✗ 未授权（点击右侧开启）';
+          overlayEl.className = oOk ? 'text-[11px] text-emerald-700 font-semibold' : 'text-[11px] text-rose-600 font-medium';
+        } else {
+          usageEl.textContent = '仅 Android 真机环境可用';
+          overlayEl.textContent = '仅 Android 真机环境可用';
+        }
+
+        const wlSet = new Set(state.focusWhitelist || []);
+        document.getElementById('whitelistCountBadge').textContent = `已选 ${wlSet.size} 个`;
+
+        const container = document.getElementById('settingsWhitelistContainer');
+        const apps = loadInstalledApps();
+        if (!hasBridge) {
+          container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">请在 Android 手机端打开设置查看已安装应用列表</div>';
+          return;
+        }
+        if (apps.length === 0) {
+          container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">未检测到可启动的第三方或系统应用</div>';
+          return;
+        }
+
+        const kw = (document.getElementById('whitelistSearchInput').value || '').trim().toLowerCase();
+        const filtered = apps
+          .filter(a => !kw || a.label.toLowerCase().includes(kw) || a.packageName.toLowerCase().includes(kw))
+          .sort((a, b) => {
+            const aIn = wlSet.has(a.packageName) ? 0 : 1;
+            const bIn = wlSet.has(b.packageName) ? 0 : 1;
+            if (aIn !== bIn) return aIn - bIn;
+            return a.label.localeCompare(b.label, 'zh-CN');
+          });
+
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">没有匹配的应用</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(a => {
+          const checked = wlSet.has(a.packageName);
+          return `
+            <label class="flex items-center justify-between gap-2 p-2 rounded-xl border ${checked ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50'} cursor-pointer transition">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(a.label)}</div>
+                <div class="text-[10px] text-slate-400 truncate">${escapeHtml(a.packageName)}</div>
+              </div>
+              <input type="checkbox" data-wl-pkg="${escapeHtml(a.packageName)}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-indigo-600 shrink-0" />
+            </label>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('btnGrantUsageStats').addEventListener('click', () => {
+        if (window.AndroidBridge && window.AndroidBridge.openUsageStatsSettings) {
+          window.AndroidBridge.openUsageStatsSettings();
+        }
+      });
+      document.getElementById('btnGrantOverlay').addEventListener('click', () => {
+        if (window.AndroidBridge && window.AndroidBridge.openOverlaySettings) {
+          window.AndroidBridge.openOverlaySettings();
+        }
+      });
+      document.getElementById('whitelistSearchInput').addEventListener('input', renderWhitelistSection);
+      document.getElementById('settingsWhitelistContainer').addEventListener('change', e => {
+        const chk = e.target.closest('[data-wl-pkg]');
+        if (!chk) return;
+        const pkg = chk.dataset.wlPkg;
+        const set = new Set(state.focusWhitelist || []);
+        if (chk.checked) set.add(pkg);
+        else set.delete(pkg);
+        state.focusWhitelist = Array.from(set);
+        saveState();
+        renderWhitelistSection();
+      });
+
+      window.onNativePermissionsUpdated = function() {
+        if (state.activeMobileTab === 'settings') renderWhitelistSection();
+      };
+
+      ['setNotifyEnabled', 'setLeadMins', 'setDueDays', 'setSoundEnabled', 'setVenueReminderEnabled', 'setFocusLockEnabled'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          syncSettingsFromDom();
+          checkUrgentReminders(false);
+        });
+      });
+
+      document.getElementById('settingsCatList').addEventListener('input', () => {
+        syncSettingsFromDom();
+        renderCategoryTabsAndSelect();
+        renderTasks();
+      });
+      document.getElementById('settingsCatList').addEventListener('change', () => {
+        syncSettingsFromDom();
+        renderCategoryTabsAndSelect();
+        renderTasks();
+      });
+
+      document.getElementById('settingsRestList').addEventListener('change', () => {
+        syncSettingsFromDom();
+        renderTimeline(buildDayTimeline(state.selectedDate));
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          if (state.activeMobileTab === 'settings') syncSettingsFromDom();
+          else saveState();
+        }
+      });
+
+      document.getElementById('btnTestNotify').addEventListener('click', () => {
+        syncSettingsFromDom();
+        checkUrgentReminders(true);
+      });
+
+      document.getElementById('btnSaveSettings').addEventListener('click', () => {
+        syncSettingsFromDom();
+        checkUrgentReminders(false);
+        render();
+        showToast('设置已保存', 'success');
+      });
+
+      document.getElementById('btnResetDemo').addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        render();
+        showToast('已恢复默认示例数据', 'success');
+      });
+
+      applyTheme();
+      checkUrgentReminders(false);
+
+      checkUrgentReminders(false);
+      setInterval(() => checkUrgentReminders(false), 30000);
+
+      // Smart Notice Parser Logic (Merged into New/Edit Task Modal)
+      const SMART_SAMPLES = {
+        homework: '@全体成员 同学们好！11.27线代作业已布置，请大家及时完成；同步练习卷第三章，期中模拟题，第四章请抓紧时间有计划完成；第五章、第六章PPT已发，请大家及时收好.',
+        errand: '【菜鸟驿站】您的包裹已到达南门菜鸟驿站，请凭取件码 14-2-3081、21-1-0942 及时取件。',
+        shopping: '周末购物清单：买0.5mm黑色中性笔3支、抽纸3提、纯牛奶1箱、A4打印纸1包'
+      };
+
+      function parseSmartNotice(raw) {
+        const text = (raw || '').trim();
+        if (!text) return null;
+
+        let category = 'homework';
+        if (/快递|驿站|取件码|包裹|水电|缴费|报销/.test(text)) {
+          category = 'errand';
+        } else if (/买|购物|采购|超市|清单|提装|箱|支/.test(text) && !/作业|练习|模拟题|习题/.test(text)) {
+          category = 'shopping';
+        }
+
+        const dateMatch = text.match(/(\d{1,2}[.月/]\d{1,2}日?)/);
+        const datePrefix = dateMatch ? dateMatch[1] : '';
+
+        let title = '';
+        if (category === 'homework') {
+          const subjMatch = text.match(/(线代|线性代数|高数|高等数学|C语言|大物|大学物理|英语|习概|毛概|数据结构|电路|模电|数电)/);
+          const subj = subjMatch ? subjMatch[1] : '课程';
+          title = `${datePrefix}${subj}作业`.trim();
+        } else if (category === 'errand') {
+          if (/快递|驿站|取件/.test(text)) {
+            const locMatch = text.match(/([东南西北]?门?[^，。,\s]{2,8}驿站)/);
+            title = locMatch ? `${locMatch[1]}拿快递` : '拿快递';
+          } else {
+            title = text.slice(0, 18);
+          }
+        } else {
+          title = `${datePrefix ? datePrefix + ' ' : ''}购物采购清单`;
+        }
+
+        let note = '';
+        const codeMatch = text.match(/取件码[：:\s]*([A-Za-z0-9-、，,\s]+)/);
+        if (codeMatch) {
+          note = '取件码：' + codeMatch[1].replace(/及时取件.*/, '').trim();
+        }
+
+        const cleaned = text
+          .replace(/@全体成员/g, '')
+          .replace(/(同学们好|各位同学|大家好)[！!，,。.\s]*/g, '')
+          .replace(/(请大家及时完成|请及时完成|请大家及时收好|收到请回复|谢谢大家)/g, '');
+
+        const rawParts = cleaned
+          .split(/[；;，,、。\n]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        const subItems = [];
+        const notesExtra = [];
+
+        rawParts.forEach(part => {
+          if (/已布置$/.test(part) || (datePrefix && part.includes(datePrefix) && /作业/.test(part) && part.length <= 16)) {
+            return;
+          }
+          if (/(PPT|课件|资料|答案).*(已发|已上传|自取)/.test(part) || /已发$/.test(part)) {
+            notesExtra.push(part);
+            return;
+          }
+          if (category === 'errand' && (/您的包裹|取件码|驿站/.test(part))) {
+            return;
+          }
+          let itemText = part
+            .replace(/^(?:\d{1,2}[.月/]\d{1,2}日?\s*)?[\u4e00-\u9fa5A-Za-z0-9]{0,12}作业[：:]\s*/, '')
+            .replace(/^买[:：]?/, '')
+            .replace(/^周末购物清单[:：]?/, '')
+            .replace(/请抓紧时间有计划完成/g, '（抓紧时间有计划完成）')
+            .replace(/请抓紧时间完成/g, '（抓紧完成）')
+            .trim();
+          if (itemText.length >= 2) {
+            subItems.push({ text: itemText, done: false });
+          }
+        });
+
+        if (!note && notesExtra.length > 0) {
+          note = notesExtra.join('；');
+        }
+
+        const scope = /整学期|期末|学期末|课程设计|大作业/.test(text) ? 'semester' : 'short';
+        return { title, category, scope, note, subItems };
+      }
+
+      document.getElementById('btnToggleInlineSmart').addEventListener('click', () => {
+        document.getElementById('inlineSmartBox').classList.toggle('hidden');
+      });
+
+      document.querySelectorAll('.smart-sample-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('smartRawInput').value = SMART_SAMPLES[btn.dataset.sample] || '';
+        });
+      });
+
+      document.getElementById('btnRunSmartParse').addEventListener('click', () => {
+        const raw = document.getElementById('smartRawInput').value;
+        const parsed = parseSmartNotice(raw);
+        if (!parsed) {
+          showToast('请先粘贴需要识别的通知文本', 'error');
+          return;
+        }
+        document.getElementById('taskTitleInput').value = parsed.title;
+        document.getElementById('taskCategoryInput').value = parsed.category;
+        document.getElementById('taskScopeInput').value = parsed.scope;
+        document.getElementById('taskNoteInput').value = parsed.note;
+        toggleHomeworkFields();
+        const editor = document.getElementById('subItemsEditor');
+        editor.innerHTML = '';
+        if (parsed.subItems.length > 0) {
+          parsed.subItems.forEach(s => addSubItemRow(s.text, false));
+        } else {
+          addSubItemRow('');
+        }
+        showToast('已智能识别并填入表单，可继续微调后保存', 'success');
+      });
+
+      function renderCategoryTabsAndSelect() {
+        const cats = state.categories || DEFAULT_CATEGORIES;
+        const tabBar = document.getElementById('categoryTabs');
+        const allItems = [{ id: 'all', label: '全部', emoji: '' }, ...cats];
+        tabBar.className = 'flex items-center flex-wrap gap-1.5 pb-2 mb-2 border-b border-slate-200/70';
+        tabBar.innerHTML = allItems.map(c => {
+          const active = state.activeCategory === c.id;
+          const shortLbl = c.id === 'all' ? '全部' : `${c.emoji} ${c.label}`;
+          return `<button type="button" data-cat="${c.id}" class="${active ? 'cat-tab px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white whitespace-nowrap transition' : 'cat-tab px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 whitespace-nowrap transition'}">${escapeHtml(shortLbl)}</button>`;
+        }).join('');
+
+        const sel = document.getElementById('taskCategoryInput');
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = cats.map(c => `<option value="${c.id}">${c.emoji} ${escapeHtml(c.label)}</option>`).join('');
+          if (cats.some(c => c.id === prev)) sel.value = prev;
+        }
+      }
+
+      // === Alarm-Clock Scroll Wheel Picker ===
+      let wheelCallback = null;
+      function openWheelPicker(title, mode, initVal, onDone) {
+        wheelCallback = { mode, onDone };
+        document.getElementById('wheelTitle').textContent = title;
+        const colL = document.getElementById('wheelColLeft');
+        const colR = document.getElementById('wheelColRight');
+        const colon = document.getElementById('wheelColon');
+
+        if (mode === 'duration') {
+          colon.classList.add('hidden');
+          colR.classList.add('hidden');
+          const durs = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240];
+          colL.innerHTML = durs.map(d => `<div data-val="${d}" class="wheel-item h-10 flex items-center justify-center text-base font-bold text-slate-800 cursor-pointer">${d} 分钟</div>`).join('');
+          const idx = Math.max(0, durs.indexOf(initVal));
+          openModal('wheelPickerModal');
+          setTimeout(() => { colL.scrollTop = idx * 40; }, 20);
+        } else {
+          colon.classList.remove('hidden');
+          colR.classList.remove('hidden');
+          const hours = Array.from({ length: 17 }, (_, i) => i + 7); // 07..23
+          const mins = [0, 15, 30, 45];
+          colL.innerHTML = hours.map(h => `<div data-val="${h}" class="wheel-item h-10 flex items-center justify-center text-lg font-bold text-slate-800 cursor-pointer">${String(h).padStart(2, '0')}</div>`).join('');
+          colR.innerHTML = mins.map(m => `<div data-val="${m}" class="wheel-item h-10 flex items-center justify-center text-lg font-bold text-slate-800 cursor-pointer">${String(m).padStart(2, '0')}</div>`).join('');
+          const hIdx = Math.max(0, Math.floor(initVal / 60) - 7);
+          const mIdx = Math.max(0, mins.indexOf(Math.round((initVal % 60) / 15) * 15 % 60));
+          openModal('wheelPickerModal');
+          setTimeout(() => {
+            colL.scrollTop = hIdx * 40;
+            colR.scrollTop = mIdx * 40;
+          }, 20);
+        }
+        if (window.lucide) lucide.createIcons();
+      }
+
+      document.getElementById('btnCloseWheel').addEventListener('click', () => closeModal('wheelPickerModal'));
+      document.getElementById('btnConfirmWheel').addEventListener('click', () => {
+        if (!wheelCallback) return;
+        const colL = document.getElementById('wheelColLeft');
+        const colR = document.getElementById('wheelColRight');
+        if (wheelCallback.mode === 'duration') {
+          const durs = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240];
+          const idx = Math.min(durs.length - 1, Math.max(0, Math.round(colL.scrollTop / 40)));
+          wheelCallback.onDone(durs[idx]);
+        } else {
+          const hours = Array.from({ length: 17 }, (_, i) => i + 7);
+          const mins = [0, 15, 30, 45];
+          const hIdx = Math.min(hours.length - 1, Math.max(0, Math.round(colL.scrollTop / 40)));
+          const mIdx = Math.min(mins.length - 1, Math.max(0, Math.round(colR.scrollTop / 40)));
+          wheelCallback.onDone(hours[hIdx] * 60 + mins[mIdx]);
+        }
+        closeModal('wheelPickerModal');
+      });
+
+      // Slot Modal State (Start / End / Duration)
+      let activeSlotContext = null;
+      let studySelectedTaskIds = [];
+      let studyTime = { startMin: 600, endMin: 660, durMin: 60 };
+      let directTime = { startMin: 600, endMin: 660, durMin: 60 };
+
+      function syncTimeDisplay(target, prefix) {
+        document.getElementById(`${prefix}StartVal`).textContent = minToTime(target.startMin);
+        document.getElementById(`${prefix}EndVal`).textContent = minToTime(target.endMin);
+        document.getElementById(`${prefix}DurVal`).textContent = `${target.durMin}分钟`;
+      }
+
+      function wireTimeWheelButtons(target, prefix) {
+        document.getElementById(`btn${prefix[0].toUpperCase() + prefix.slice(1)}PickStart`).onclick = () => {
+          openWheelPicker('选择开始时间', 'time', target.startMin, val => {
+            target.startMin = val;
+            target.endMin = Math.min(DAY_END_MIN, val + target.durMin);
+            target.durMin = Math.max(15, target.endMin - target.startMin);
+            syncTimeDisplay(target, prefix);
+          });
+        };
+        document.getElementById(`btn${prefix[0].toUpperCase() + prefix.slice(1)}PickEnd`).onclick = () => {
+          openWheelPicker('选择结束时间', 'time', target.endMin, val => {
+            if (val <= target.startMin) { showToast('结束时间需晚于开始时间', 'error'); return; }
+            target.endMin = val;
+            target.durMin = target.endMin - target.startMin;
+            syncTimeDisplay(target, prefix);
+          });
+        };
+        document.getElementById(`btn${prefix[0].toUpperCase() + prefix.slice(1)}PickDur`).onclick = () => {
+          openWheelPicker('选择持续时间', 'duration', target.durMin, val => {
+            target.durMin = val;
+            target.endMin = Math.min(DAY_END_MIN, target.startMin + val);
+            syncTimeDisplay(target, prefix);
+          });
+        };
+      }
+
+      function isEligibleForStudyTask(t) {
+        if (!t || t.completed) return false;
+        if (t.category === 'shopping' || t.category === 'errand') return false;
+        const meta = getCategoryMeta(t.category);
+        if (meta && /购物|琐事/.test(meta.label || '')) return false;
+        return true;
+      }
+
+      function renderStudyMultiSelectList() {
+        const list = document.getElementById('studyMultiSelectList');
+        const pending = state.tasks.filter(isEligibleForStudyTask);
+        if (pending.length === 0) {
+          list.innerHTML = '<div class="text-xs text-slate-400 py-3 text-center">暂无可安排的作业/自习任务</div>';
+          return;
+        }
+        list.innerHTML = pending.map(t => {
+          const checked = studySelectedTaskIds.includes(t.id);
+          const meta = getCategoryMeta(t.category);
+          return `
+            <label class="flex items-center gap-2 p-2 rounded-lg bg-white border ${checked ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200'} cursor-pointer transition">
+              <input type="checkbox" data-study-chk="${t.id}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span class="text-[11px] px-1.5 py-0.5 rounded border ${meta.badge} shrink-0">${meta.emoji}</span>
+              <span class="text-xs font-semibold text-slate-800 truncate flex-1">${escapeHtml(t.title)}</span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      function openSlotActionModal(slot, preferredStartMin = null, preferredEndMin = null) {
+        activeSlotContext = slot;
+        studySelectedTaskIds = [];
+        const dur = slot.endMin - slot.startMin;
+        document.getElementById('slotModalWindowLabel').textContent =
+          `空余时段：${state.selectedDate} ${minToTime(slot.startMin)} - ${minToTime(slot.endMin)}（${dur} 分钟）`;
+
+        const sSnap = preferredStartMin !== null
+          ? Math.max(Math.ceil(slot.startMin / 15) * 15, Math.min(slot.endMin - 15, preferredStartMin))
+          : Math.ceil(slot.startMin / 15) * 15;
+        const initDur = (preferredEndMin !== null && preferredEndMin > sSnap)
+          ? Math.min(slot.endMin - sSnap, preferredEndMin - sSnap)
+          : Math.min(60, Math.max(15, Math.floor((slot.endMin - sSnap) / 15) * 15 || 30));
+        studyTime = { startMin: sSnap, endMin: sSnap + initDur, durMin: initDur };
+        directTime = { startMin: sSnap, endMin: sSnap + initDur, durMin: initDur };
+        syncTimeDisplay(studyTime, 'study');
+        syncTimeDisplay(directTime, 'direct');
+        wireTimeWheelButtons(studyTime, 'study');
+        wireTimeWheelButtons(directTime, 'direct');
+
+        document.getElementById('studyCustomInput').value = '';
+        document.getElementById('directEvTitle').value = '';
+        document.getElementById('directEvLoc').value = '';
+
+        renderStudyMultiSelectList();
+        updateVenueReminderTip();
+
+        document.getElementById('slotStudyPane').classList.remove('hidden');
+        document.getElementById('slotEventPane').classList.add('hidden');
+        document.getElementById('slotTabStudy').className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+        document.getElementById('slotTabEvent').className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+
+        openModal('slotActionModal');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      document.getElementById('studyMultiSelectList').addEventListener('change', e => {
+        const chk = e.target.closest('[data-study-chk]');
+        if (!chk) return;
+        const id = chk.dataset.studyChk;
+        if (chk.checked) {
+          if (!studySelectedTaskIds.includes(id)) studySelectedTaskIds.push(id);
+        } else {
+          studySelectedTaskIds = studySelectedTaskIds.filter(x => x !== id);
+        }
+        renderStudyMultiSelectList();
+      });
+
+      document.getElementById('btnCloseSlotModal').addEventListener('click', () => closeModal('slotActionModal'));
+      document.getElementById('slotTabStudy').addEventListener('click', () => {
+        document.getElementById('slotStudyPane').classList.remove('hidden');
+        document.getElementById('slotEventPane').classList.add('hidden');
+        document.getElementById('slotTabStudy').className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white transition';
+        document.getElementById('slotTabEvent').className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      });
+      document.getElementById('slotTabEvent').addEventListener('click', () => {
+        document.getElementById('slotEventPane').classList.remove('hidden');
+        document.getElementById('slotStudyPane').classList.add('hidden');
+        document.getElementById('slotTabEvent').className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white transition';
+        document.getElementById('slotTabStudy').className = 'flex-1 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      });
+
+      function getPrevDayReminderInfo(dateStr) {
+        const prevD = new Date(dateStr + 'T12:00:00');
+        prevD.setDate(prevD.getDate() - 1);
+        const prevDateStr = getLocalDateStr(prevD);
+        const remEpoch = new Date(prevDateStr + 'T19:00:00').getTime();
+        return { prevDateStr, isFuture: remEpoch > Date.now() };
+      }
+
+      function updateVenueReminderTip() {
+        const venue = document.querySelector('input[name="studyVenue"]:checked')?.value || '宿舍';
+        const tipEl = document.getElementById('venueReminderTip');
+        if (venue !== '协同创新中心') {
+          tipEl.classList.add('hidden');
+          return;
+        }
+        tipEl.classList.remove('hidden');
+        const spanEl = tipEl.querySelector('span');
+        if (state.settings?.venueReminderEnabled === false) {
+          spanEl.innerHTML = '已在设置中关闭「协同创新中心预约提醒」';
+          return;
+        }
+        const { prevDateStr, isFuture } = getPrevDayReminderInfo(state.selectedDate);
+        if (!isFuture) {
+          spanEl.innerHTML = `当前已过 <strong>${prevDateStr} 19:00</strong>，本次不再添加预约提醒`;
+        } else {
+          spanEl.innerHTML = `将在前一天（${prevDateStr}）<strong>19:00</strong> 自动添加「协同创新中心预约提醒」`;
+        }
+      }
+
+      document.getElementById('venueRadioGroup').addEventListener('change', () => {
+        updateVenueReminderTip();
+      });
+
+      document.getElementById('btnSelectSlotOnly').addEventListener('click', () => {
+        if (!activeSlotContext) return;
+        state.selectedFreeSlot = activeSlotContext;
+        state.pickingTaskForSlot = true;
+        closeModal('slotActionModal');
+        if (window.innerWidth < 1024) state.activeMobileTab = 'tasks';
+        render();
+      });
+
+      document.getElementById('btnConfirmStudy').addEventListener('click', () => {
+        if (!activeSlotContext) return;
+        const customText = document.getElementById('studyCustomInput').value.trim();
+        const startMin = studyTime.startMin;
+        const endMin = studyTime.endMin;
+        const dur = studyTime.durMin;
+        const venue = document.querySelector('input[name="studyVenue"]:checked')?.value || '宿舍';
+
+        if (endMin <= startMin) {
+          showToast('结束时间需晚于开始时间', 'error');
+          return;
+        }
+        if (endMin > activeSlotContext.endMin || startMin < activeSlotContext.startMin) {
+          showToast('所选时间超出了该空余窗口，请调整', 'error');
+          return;
+        }
+        if (overlapsRestWindow(startMin, endMin)) {
+          showToast('该时间与休息时段冲突，不可安排', 'error');
+          return;
+        }
+
+        const pickedTitles = studySelectedTaskIds
+          .map(id => state.tasks.find(x => x.id === id))
+          .filter(Boolean)
+          .map(t => t.title);
+        if (customText) pickedTitles.push(customText);
+
+        const combinedTitle = pickedTitles.length > 0
+          ? `自习：${pickedTitles.join(' + ')}`
+          : `自习（${venue}）`;
+
+        if (studySelectedTaskIds.length === 1 && !customText) {
+          const t = state.tasks.find(x => x.id === studySelectedTaskIds[0]);
+          if (t) {
+            t.scheduled = { date: state.selectedDate, startMin, endMin };
+            t.note = [t.note, `自习地点：${venue}`].filter(Boolean).join(' · ');
+          }
+        } else {
+          state.tasks.unshift({
+            id: 'task-' + Date.now(),
+            title: combinedTitle,
+            category: 'study',
+            scope: 'short',
+            dueDate: '',
+            duration: dur,
+            note: `自习场地：${venue}`,
+            completed: false,
+            expanded: false,
+            scheduled: { date: state.selectedDate, startMin, endMin },
+            subItems: []
+          });
+        }
+
+        if (venue === '协同创新中心') {
+          const { prevDateStr, isFuture } = getPrevDayReminderInfo(state.selectedDate);
+          if (state.settings?.venueReminderEnabled !== false && isFuture) {
+            state.calendarEvents.push({
+              id: 'cal-rem-' + Date.now(),
+              date: prevDateStr,
+              title: `🔔 预约协同创新中心提醒（次日 ${minToTime(startMin)} 自习）`,
+              startMin: 19 * 60,
+              endMin: 19 * 60 + 15,
+              location: '协同创新中心预约系统',
+              source: 'system'
+            });
+            if (window.AndroidBridge && window.AndroidBridge.insertCalendarEvent) {
+              window.AndroidBridge.insertCalendarEvent(prevDateStr, 19 * 60, 19 * 60 + 15, `🔔 预约协同创新中心提醒（次日 ${minToTime(startMin)} 自习）`, '协同创新中心预约系统', '协同创新中心预约系统');
+            }
+            showToast(`已安排自习，并在 ${prevDateStr} 19:00 添加预约提醒！`, 'success');
+          } else {
+            showToast(`已安排在「${venue}」自习！`, 'success');
+          }
+        } else {
+          showToast(`已安排在「${venue}」自习！`, 'success');
+        }
+
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        state.pinnedMin = null;
+        state.pinnedEndMin = null;
+        saveState();
+        closeModal('slotActionModal');
+        render();
+      });
+
+      document.getElementById('btnConfirmDirectEv').addEventListener('click', () => {
+        if (!activeSlotContext) return;
+        const title = document.getElementById('directEvTitle').value.trim();
+        if (!title) {
+          showToast('请填写日程名称', 'error');
+          return;
+        }
+        const startMin = directTime.startMin;
+        const endMin = directTime.endMin;
+        if (endMin <= startMin) {
+          showToast('结束时间需晚于开始时间', 'error');
+          return;
+        }
+        if (overlapsRestWindow(startMin, endMin)) {
+          showToast('该时间与休息时段冲突，不可安排', 'error');
+          return;
+        }
+        const location = document.getElementById('directEvLoc').value.trim();
+
+        state.calendarEvents.push({
+          id: 'cal-' + Date.now(),
+          date: state.selectedDate,
+          title,
+          startMin,
+          endMin,
+          location,
+          source: 'system'
+        });
+        state.selectedFreeSlot = null;
+        state.pickingTaskForSlot = false;
+        state.pinnedMin = null;
+        state.pinnedEndMin = null;
+        saveState();
+        closeModal('slotActionModal');
+        render();
+        showToast(`已添加日程「${title}」`, 'success');
+      });
+
+      // Focus Stopwatch Logic (Dedicated Page + ±60m Study Arrangement Linking + Pause & App Lock)
+      let focusInterval = null;
+      let focusRunning = false;
+      let focusPaused = false;
+      let focusAccumulatedMs = 0;
+      let focusLastResumedEpoch = 0;
+      let focusStartMin = 0;
+      let linkedStudyTaskId = null;
+
+      function getFocusElapsedMs() {
+        if (!focusRunning) return 0;
+        return focusAccumulatedMs + (focusPaused ? 0 : Math.max(0, Date.now() - focusLastResumedEpoch));
+      }
+
+      function updateFocusGuardPill() {
+        const pill = document.getElementById('focusGuardStatusPill');
+        const pauseBtn = document.getElementById('btnPauseResumeFocus');
+        if (!focusRunning) {
+          pill.classList.add('hidden');
+          return;
+        }
+        pill.classList.remove('hidden');
+        const lockOn = state.settings?.focusLockEnabled !== false;
+        const wlCount = (state.focusWhitelist || []).length;
+        if (focusPaused) {
+          pill.className = 'inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+          pill.textContent = '⏸ 已暂停 · 已解除其他应用访问限制';
+          pauseBtn.className = 'w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition';
+          pauseBtn.textContent = lockOn ? '▶ 继续专注（恢复应用限制）' : '▶ 继续专注';
+        } else {
+          pill.className = 'inline-flex items-center gap-1 mt-3 px-3 py-1 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-700 border border-indigo-200';
+          pill.textContent = lockOn ? `🔒 专注锁定中 · 白名单 ${wlCount} 个应用` : '⏱ 专注计时中（未开启应用锁定）';
+          pauseBtn.className = 'w-full py-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-xs sm:text-sm font-semibold transition';
+          pauseBtn.textContent = lockOn ? '⏸ 暂停专注（解除应用限制）' : '⏸ 暂停专注';
+        }
+      }
+
+      function pauseFocusSession(fromNative = false) {
+        if (!focusRunning || focusPaused) return;
+        focusAccumulatedMs += Math.max(0, Date.now() - focusLastResumedEpoch);
+        focusPaused = true;
+        document.getElementById('focusClockDisplay').textContent = formatStopwatch(Math.floor(focusAccumulatedMs / 1000));
+        updateFocusGuardPill();
+        if (!fromNative && window.AndroidBridge && window.AndroidBridge.pauseFocusGuard) {
+          window.AndroidBridge.pauseFocusGuard();
+        }
+      }
+
+      function resumeFocusSession(fromNative = false) {
+        if (!focusRunning || !focusPaused) return;
+        focusPaused = false;
+        focusLastResumedEpoch = Date.now();
+        updateFocusGuardPill();
+        if (!fromNative && state.settings?.focusLockEnabled !== false && window.AndroidBridge && window.AndroidBridge.resumeFocusGuard) {
+          window.AndroidBridge.resumeFocusGuard(JSON.stringify(state.focusWhitelist || []));
+        }
+      }
+
+      window.onNativeFocusPaused = function() {
+        pauseFocusSession(true);
+      };
+      window.onNativeFocusResumed = function() {
+        resumeFocusSession(true);
+      };
+
+      document.getElementById('btnPauseResumeFocus').addEventListener('click', () => {
+        if (!focusRunning) return;
+        if (focusPaused) resumeFocusSession(false);
+        else pauseFocusSession(false);
+      });
+
+      function findNearbyScheduledTask(refMin) {
+        return state.tasks.find(t =>
+          t.scheduled &&
+          t.scheduled.date === TODAY_STR &&
+          isEligibleForStudyTask(t) &&
+          Math.abs(refMin - t.scheduled.startMin) <= 60
+        ) || null;
+      }
+
+      function prepareFocusPage() {
+        if (focusRunning) return;
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const scheduledToday = state.tasks.filter(t =>
+          t.scheduled &&
+          t.scheduled.date === TODAY_STR &&
+          isEligibleForStudyTask(t)
+        );
+        const sel = document.getElementById('focusTaskSelect');
+        sel.innerHTML = '<option value="">-- 自由专注（无关联自习） --</option>' +
+          scheduledToday.map(t => `<option value="${t.id}">${escapeHtml(t.title)} (${minToTime(t.scheduled.startMin)}-${minToTime(t.scheduled.endMin)})</option>`).join('');
+
+        const nearby = findNearbyScheduledTask(nowMin);
+        const hint = document.getElementById('focusMatchedHint');
+        if (nearby) {
+          sel.value = nearby.id;
+          linkedStudyTaskId = nearby.id;
+          document.getElementById('focusActiveTitle').textContent = nearby.title;
+          hint.textContent = `已自动关联附近自习：${minToTime(nearby.scheduled.startMin)} - ${minToTime(nearby.scheduled.endMin)}`;
+          hint.classList.remove('hidden');
+        } else {
+          linkedStudyTaskId = null;
+          document.getElementById('focusActiveTitle').textContent = '自由专注';
+          hint.classList.add('hidden');
+        }
+      }
+
+      function openFocusPage() {
+        state.activeMobileTab = 'focus';
+        prepareFocusPage();
+        render();
+      }
+
+      function formatStopwatch(sec) {
+        const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+        const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${h}:${m}:${s}`;
+      }
+
+      document.getElementById('desktopTabWorkspace').addEventListener('click', () => {
+        state.activeMobileTab = 'timeline';
+        render();
+      });
+      document.getElementById('desktopTabFocus').addEventListener('click', openFocusPage);
+      document.getElementById('mobileNavFocus').addEventListener('click', openFocusPage);
+
+      document.getElementById('focusTaskSelect').addEventListener('change', e => {
+        linkedStudyTaskId = e.target.value || null;
+        const t = state.tasks.find(x => x.id === linkedStudyTaskId);
+        document.getElementById('focusActiveTitle').textContent = t ? t.title : (document.getElementById('focusTitleInput').value.trim() || '自由专注');
+      });
+
+      document.getElementById('focusTitleInput').addEventListener('input', e => {
+        if (!linkedStudyTaskId) {
+          document.getElementById('focusActiveTitle').textContent = e.target.value.trim() || '自由专注';
+        }
+      });
+
+      document.getElementById('btnStartFocus').addEventListener('click', () => {
+        if (focusRunning) return;
+        focusRunning = true;
+        focusPaused = false;
+        focusAccumulatedMs = 0;
+        focusLastResumedEpoch = Date.now();
+        const now = new Date();
+        focusStartMin = Math.max(DAY_START_MIN, Math.min(DAY_END_MIN - 15, now.getHours() * 60 + now.getMinutes()));
+
+        // Re-check ±1h match at start moment if not manually picked
+        if (!linkedStudyTaskId) {
+          const nearby = findNearbyScheduledTask(focusStartMin);
+          if (nearby) linkedStudyTaskId = nearby.id;
+        }
+        const linkedTask = state.tasks.find(x => x.id === linkedStudyTaskId);
+        const title = linkedTask ? linkedTask.title : (document.getElementById('focusTitleInput').value.trim() || '自由专注');
+        document.getElementById('focusActiveTitle').textContent = title;
+
+        // Hide content setup once started
+        document.getElementById('focusSetupBox').classList.add('hidden');
+        document.getElementById('btnStartFocus').classList.add('hidden');
+        document.getElementById('focusActiveControls').classList.remove('hidden');
+        const startedLbl = document.getElementById('focusStartedAtLabel');
+        startedLbl.textContent = `开始于 ${minToTime(focusStartMin)}`;
+        startedLbl.classList.remove('hidden');
+        updateFocusGuardPill();
+
+        if (state.settings?.focusLockEnabled !== false && window.AndroidBridge && window.AndroidBridge.startFocusGuard) {
+          const hasUsage = !window.AndroidBridge.hasUsageStatsPermission || window.AndroidBridge.hasUsageStatsPermission();
+          const hasOverlay = !window.AndroidBridge.hasOverlayPermission || window.AndroidBridge.hasOverlayPermission();
+          if (hasUsage && hasOverlay) {
+            window.AndroidBridge.startFocusGuard(title, JSON.stringify(state.focusWhitelist || []));
+          } else {
+            showToast('请在「设置 → 专注应用白名单」授予使用情况与悬浮窗权限以开启应用锁定', 'info');
+          }
+        }
+
+        if (focusInterval) clearInterval(focusInterval);
+        focusInterval = setInterval(() => {
+          if (focusPaused) return;
+          const elapsed = Math.floor(getFocusElapsedMs() / 1000);
+          document.getElementById('focusClockDisplay').textContent = formatStopwatch(elapsed);
+        }, 1000);
+      });
+
+      function finishFocusSession(isCompleted) {
+        if (!focusRunning) return;
+        const totalElapsedMs = getFocusElapsedMs();
+        focusRunning = false;
+        focusPaused = false;
+        focusAccumulatedMs = 0;
+        if (focusInterval) {
+          clearInterval(focusInterval);
+          focusInterval = null;
+        }
+        if (window.AndroidBridge && window.AndroidBridge.stopFocusGuard) {
+          window.AndroidBridge.stopFocusGuard();
+        }
+
+        const now = new Date();
+        const elapsedMin = Math.max(15, Math.ceil(totalElapsedMs / 60000));
+        const rawEndMin = now.getHours() * 60 + now.getMinutes();
+        const endMin = Math.min(DAY_END_MIN, Math.max(focusStartMin + 15, rawEndMin, focusStartMin + elapsedMin));
+
+        const linkedTask = state.tasks.find(x => x.id === linkedStudyTaskId);
+        if (linkedTask) {
+          linkedTask.studyStatus = isCompleted ? 'completed' : 'incomplete';
+          linkedTask.completed = isCompleted;
+          showToast(`「${linkedTask.title}」已标记为${isCompleted ? '已完成（绿色）' : '未完成（红色）'}`, isCompleted ? 'success' : 'error');
+        } else {
+          const customTitle = document.getElementById('focusTitleInput').value.trim() || '专注学习';
+          state.tasks.unshift({
+            id: 'task-focus-' + Date.now(),
+            title: customTitle,
+            category: 'study',
+            scope: 'short',
+            dueDate: '',
+            duration: endMin - focusStartMin,
+            note: `专注计时 ${Math.max(1, Math.round(totalElapsedMs / 60000))} 分钟`,
+            completed: isCompleted,
+            studyStatus: isCompleted ? 'completed' : 'incomplete',
+            expanded: false,
+            scheduled: { date: TODAY_STR, startMin: focusStartMin, endMin },
+            subItems: []
+          });
+          showToast(`专注已结束，已在时间轴标为${isCompleted ? '绿色完成' : '红色未完成'}`, isCompleted ? 'success' : 'error');
+        }
+
+        state.selectedDate = TODAY_STR;
+        state.activeMobileTab = 'timeline';
+        saveState();
+
+        // Reset Focus UI
+        document.getElementById('focusClockDisplay').textContent = '00:00:00';
+        document.getElementById('focusStartedAtLabel').classList.add('hidden');
+        document.getElementById('focusGuardStatusPill').classList.add('hidden');
+        document.getElementById('focusSetupBox').classList.remove('hidden');
+        document.getElementById('btnStartFocus').classList.remove('hidden');
+        document.getElementById('focusActiveControls').classList.add('hidden');
+        document.getElementById('focusTitleInput').value = '';
+        render();
+      }
+
+      document.getElementById('btnFinishFocusDone').addEventListener('click', () => finishFocusSession(true));
+      document.getElementById('btnFinishFocusIncomplete').addEventListener('click', () => finishFocusSession(false));
+
+      document.getElementById('mobileNavNew').addEventListener('click', () => openTaskModal());
+
+
+      // === Native Android Bridge ===
+      window.onNativeCalendarEvents = function(jsonStr) {
+        try {
+          const nativeEvents = JSON.parse(jsonStr || '[]');
+          const dateSet = new Set(nativeEvents.map(e => e.date));
+          const targetDate = state.selectedDate;
+          const preservedById = new Map();
+          const preservedByKey = new Map();
+          state.calendarEvents.forEach(ev => {
+            if ((ev.subItems && ev.subItems.length > 0) || ev.note) {
+              const meta = { note: ev.note || '', subItems: ev.subItems || [] };
+              preservedById.set(ev.id, meta);
+              preservedByKey.set(`${ev.date}|${ev.title}|${ev.startMin}`, meta);
+            }
+          });
+          const mergedNative = nativeEvents.map(ev => {
+            const extra = preservedById.get(ev.id) || preservedByKey.get(`${ev.date}|${ev.title}|${ev.startMin}`);
+            return extra ? { ...ev, note: extra.note, subItems: extra.subItems } : ev;
+          });
+          state.calendarEvents = state.calendarEvents.filter(e =>
+            !(e.source === 'system' && (e.date === targetDate || dateSet.has(e.date)))
+          );
+          state.calendarEvents = [...state.calendarEvents, ...mergedNative];
+          saveState();
+          render();
+        } catch (err) {}
+      };
+      window.syncNativeCalendarForDate = function(dateStr) {
+        if (window.AndroidBridge && window.AndroidBridge.queryCalendarEvents) {
+          try {
+            window.onNativeCalendarEvents(window.AndroidBridge.queryCalendarEvents(dateStr));
+          } catch (err) {}
+        }
+      };
+      window.onNativeCalendarReady = function() {
+        window.syncNativeCalendarForDate(state.selectedDate);
+      };
+
+      saveState();
+      render();
+      window.syncNativeCalendarForDate(state.selectedDate);
+    })();
+  </script>
+</body>
+</html>

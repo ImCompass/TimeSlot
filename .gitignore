@@ -1,0 +1,8 @@
+TimeSlotPlannerAndroid/.gradle/
+TimeSlotPlannerAndroid/.kotlin/
+TimeSlotPlannerAndroid/app/build/
+TimeSlotPlannerAndroid/build/
+TimeSlotPlannerAndroid/local.properties
+*.apk
+.idea/
+*.iml
